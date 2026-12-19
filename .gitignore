@@ -1,0 +1,17 @@
+# Data: original/ and temp/ stay local; processing/ and production/ are committed
+data/original/
+data/temp/
+
+# Node / Vite
+node_modules/
+dist/
+.vite/
+*.log
+
+# Python virtual environment
+.venv/
+
+# Env and OS
+.env
+.env.*
+.DS_Store

@@ -1,0 +1,339 @@
+[
+  {
+    "n": 1,
+    "anchor": {
+      "kind": "3d",
+      "id": "sidewalk",
+      "point": [
+        -197.6,
+        0.5,
+        -31.9
+      ]
+    },
+    "text": "instead of these dots - the width should be via light shade on the sidewalk, red orange or blue. in addition, there should be a visible grid over the areas the can house a planter",
+    "state": {
+      "view": {
+        "camera": [
+          174.4,
+          245.9,
+          442.8
+        ],
+        "zoom": 12.4,
+        "target": [
+          -171.9,
+          0,
+          -43.4
+        ]
+      },
+      "selected": null,
+      "planters": 0,
+      "tool": "draw",
+      "layers": {
+        "buildings": true,
+        "objects": true,
+        "widths": true
+      }
+    },
+    "status": "open",
+    "created": "2026-12-19T19:47:56.695Z"
+  },
+  {
+    "n": 2,
+    "anchor": {
+      "kind": "3d",
+      "id": "planter:P7",
+      "point": [
+        -164.6,
+        3.5,
+        -61.5
+      ]
+    },
+    "text": "i should have a way to move these or dlete portions once they are placed.\nalso, this is not the detailed 3d model that I had before. we need that in here.",
+    "state": {
+      "view": {
+        "camera": [
+          174.4,
+          245.9,
+          442.8
+        ],
+        "zoom": 12.4,
+        "target": [
+          -171.9,
+          0,
+          -43.4
+        ]
+      },
+      "selected": "P7",
+      "planters": 1,
+      "tool": "draw",
+      "layers": {
+        "buildings": true,
+        "objects": true,
+        "widths": true
+      }
+    },
+    "status": "open",
+    "created": "2026-12-19T19:48:41.989Z"
+  },
+  {
+    "n": 3,
+    "anchor": {
+      "kind": "3d",
+      "id": "building:1009203",
+      "point": [
+        -202.6,
+        12,
+        -66.2
+      ]
+    },
+    "text": "overall comment: this view could be even closer by default",
+    "state": {
+      "view": {
+        "camera": [
+          174.4,
+          245.9,
+          442.8
+        ],
+        "zoom": 12.4,
+        "target": [
+          -171.9,
+          0,
+          -43.4
+        ]
+      },
+      "selected": "P7",
+      "planters": 1,
+      "tool": "draw",
+      "layers": {
+        "buildings": true,
+        "objects": true,
+        "widths": true
+      }
+    },
+    "status": "open",
+    "created": "2026-12-19T19:48:58.684Z"
+  },
+  {
+    "n": 4,
+    "anchor": {
+      "kind": "3d",
+      "id": "object:hyd-H109180",
+      "point": [
+        -181.8,
+        1.6,
+        -23.3
+      ]
+    },
+    "text": "i'm assuming these are placeholders, but we need to get the real models in. not very useful without them.",
+    "state": {
+      "view": {
+        "camera": [
+          174.4,
+          245.9,
+          442.8
+        ],
+        "zoom": 12.4,
+        "target": [
+          -171.9,
+          0,
+          -43.4
+        ]
+      },
+      "selected": "P7",
+      "planters": 1,
+      "tool": "draw",
+      "layers": {
+        "buildings": true,
+        "objects": true,
+        "widths": true
+      }
+    },
+    "status": "open",
+    "created": "2026-12-19T19:50:02.556Z"
+  },
+  {
+    "n": 5,
+    "anchor": {
+      "kind": "3d",
+      "id": "sidewalk",
+      "point": [
+        -165.7,
+        0.5,
+        -18.7
+      ]
+    },
+    "text": "any chance we have the data to model curb cuts?",
+    "state": {
+      "view": {
+        "camera": [
+          174.4,
+          245.9,
+          442.8
+        ],
+        "zoom": 12.4,
+        "target": [
+          -171.9,
+          0,
+          -43.4
+        ]
+      },
+      "selected": "P7",
+      "planters": 1,
+      "tool": "draw",
+      "layers": {
+        "buildings": true,
+        "objects": true,
+        "widths": true
+      }
+    },
+    "status": "open",
+    "created": "2026-12-19T19:50:11.069Z"
+  },
+  {
+    "n": 6,
+    "anchor": {
+      "kind": "3d",
+      "id": "building:1009202",
+      "point": [
+        -173.2,
+        5.5,
+        -88.7
+      ]
+    },
+    "text": "it makes it very hard to use if we have absolutely zero detail about what is on the the facades of each building - look into a few ways that info could be layered on. ideally within this abstracted 3d sense but i have a feeling that would not be doable at scale",
+    "state": {
+      "view": {
+        "camera": [
+          224.2,
+          259.2,
+          400.6
+        ],
+        "zoom": 7.8,
+        "target": [
+          -140.9,
+          0,
+          -111.9
+        ]
+      },
+      "selected": "P7",
+      "planters": 1,
+      "tool": "draw",
+      "layers": {
+        "buildings": true,
+        "objects": true,
+        "widths": true
+      }
+    },
+    "status": "open",
+    "created": "2026-12-19T19:51:23.328Z"
+  },
+  {
+    "n": 7,
+    "anchor": {
+      "kind": "3d",
+      "id": "ground",
+      "point": [
+        -150.7,
+        0,
+        -89
+      ]
+    },
+    "text": "as much of a bummer as it is, the scale does look pretty strange without cars. do we have neough data to figure out where cars would not be parked? e.g. bus stops, curb cuts, fire hydrants etc.",
+    "state": {
+      "view": {
+        "camera": [
+          224.2,
+          259.2,
+          400.6
+        ],
+        "zoom": 7.8,
+        "target": [
+          -140.9,
+          0,
+          -111.9
+        ]
+      },
+      "selected": "P7",
+      "planters": 1,
+      "tool": "draw",
+      "layers": {
+        "buildings": true,
+        "objects": true,
+        "widths": true
+      }
+    },
+    "status": "open",
+    "created": "2026-12-19T19:52:12.704Z"
+  },
+  {
+    "n": 8,
+    "anchor": {
+      "kind": "ui",
+      "id": "planter-card/warnings"
+    },
+    "text": "comment and warning menu collide when both have content",
+    "state": {
+      "view": {
+        "camera": [
+          224,
+          261.2,
+          399.8
+        ],
+        "zoom": 6.4,
+        "target": [
+          -143.8,
+          0,
+          -116.5
+        ]
+      },
+      "selected": "P8",
+      "planters": 2,
+      "tool": "draw",
+      "layers": {
+        "buildings": true,
+        "objects": true,
+        "widths": true
+      }
+    },
+    "status": "open",
+    "created": "2026-12-19T20:03:19.869Z"
+  },
+  {
+    "n": 9,
+    "anchor": {
+      "kind": "3d",
+      "id": "planter:P9",
+      "point": [
+        -157.6,
+        0.6,
+        -78.7
+      ]
+    },
+    "text": "when planters are drawn, they should by default show dims of planters, and dims from nearby street furniture / facade / street",
+    "state": {
+      "view": {
+        "camera": [
+          210.3,
+          266.8,
+          432.2
+        ],
+        "zoom": 17.6,
+        "target": [
+          -165.6,
+          0,
+          -95.4
+        ]
+      },
+      "selected": "P9",
+      "planters": 3,
+      "tool": "draw",
+      "layers": {
+        "buildings": true,
+        "objects": true,
+        "widths": true
+      }
+    },
+    "status": "open",
+    "created": "2026-12-19T20:07:00.146Z"
+  }
+]

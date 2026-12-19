@@ -1,0 +1,73 @@
+[
+  {
+    "n": 1,
+    "anchor": {
+      "kind": "ui",
+      "id": "controls/layers"
+    },
+    "text": "test: layers note",
+    "state": {
+      "view": {
+        "camera": [
+          500,
+          1000,
+          450
+        ],
+        "zoom": 0.9,
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "selected": null,
+      "planters": 0,
+      "tool": "pan",
+      "layers": {
+        "buildings": true,
+        "objects": true,
+        "widths": true
+      }
+    },
+    "status": "open",
+    "created": "2026-12-19T19:20:47.923Z"
+  },
+  {
+    "n": 2,
+    "anchor": {
+      "kind": "3d",
+      "id": "building:1009208",
+      "point": [
+        -23.6,
+        149.2,
+        7.1
+      ]
+    },
+    "text": "test: building note",
+    "state": {
+      "view": {
+        "camera": [
+          500,
+          1000,
+          450
+        ],
+        "zoom": 0.9,
+        "target": [
+          0,
+          0,
+          0
+        ]
+      },
+      "selected": null,
+      "planters": 0,
+      "tool": "pan",
+      "layers": {
+        "buildings": true,
+        "objects": true,
+        "widths": true
+      }
+    },
+    "status": "open",
+    "created": "2026-12-19T19:20:48.768Z"
+  }
+]
