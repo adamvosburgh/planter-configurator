@@ -1,28 +1,31 @@
-"""Export the six Option C parts from the Rhino model to one .glb for the configurator.
+"""Export the Option C parts (the six cell parts and the InsideCorner post) from the Rhino model to one .glb.
 
 Reads data/original/3d/20261218_modules.3dm with rhino3dm (read only: the file can stay open in
 Rhino) and uses the render meshes Rhino saved with each block's brep. Writes
 data/production/models/optionC.glb: one mesh per part, named like the block without its prefix
-(Corner, StraightEdge, Edge, Cap, Straight, Base).
+(Corner, StraightEdge, Edge, Cap, Straight, Base, InsideCorner).
 
 Units and axes: feet, y up (glTF). A block point (x, y, z) in inches becomes
 (x / 12, z / 12, -y / 12), the same mapping the app uses from site feet to three.js.
 The block origin is kept, so the app places parts with the same rotation and offset as
 place() in data/temp/lap_optionC.py.
 
-Run from the repo root:  .venv/bin/python data/processing/05_export_modules.py
+Run from the repo root:  .venv/bin/python data/processing/05_export_modules.py [model.3dm]
+The optional path reads another copy of the model instead (e.g. one written from the open Rhino
+session when the saved file lacks render meshes for blocks the generator just rebuilt).
 """
 
 import json
+import sys
 import struct
 from pathlib import Path
 
 import rhino3dm as r
 
-SRC = Path("data/original/3d/20261218_modules.3dm")
+SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("data/original/3d/20261218_modules.3dm")
 OUT = Path("data/production/models/optionC.glb")
 PREFIX = "3'x3'-OptionC-"
-PARTS = ["Corner", "StraightEdge", "Edge", "Cap", "Straight", "Base"]
+PARTS = ["Corner", "StraightEdge", "Edge", "Cap", "Straight", "Base", "InsideCorner"]  # InsideCorner: 12-21, L/S/T planters
 
 
 def part_mesh(brep):

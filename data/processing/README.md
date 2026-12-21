@@ -2,6 +2,8 @@
 
 Scripts that turn `data/original/` into `data/production/`. Run from the repo root with `.venv/bin/python`.
 
+They run locally only: `data/original/`, the MapPLUTO copy and the Rhino model aren't in the repo. Commit what they write to `data/production/`; a push to `main` then builds the site and deploys it to planters.adamvosburgh.com (`.github/workflows/deploy.yml`, Vite build only).
+
 | Script | What it does | Output |
 |---|---|---|
 | `01_site_candidates.py` | Measures sidewalk widths (curb to property line) from the Planimetric sidewalk polygons and scores 800 ft windows between Canal and 14th St for width mix, ground-floor retail, and street objects. | `data/temp/site_candidates/` |

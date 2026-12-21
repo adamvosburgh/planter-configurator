@@ -202,8 +202,50 @@ export function busOn(L: Line): [number, number][] {
 
 // ---------------------------------------------------------------- planters and grouping
 
-/** A planter's extent along its line, in grid steps from the line's start. */
-export const spanOf = (p: Planter): [number, number] => [p.k, p.k + p.n * CELL]
+export type Rect = [number, number, number, number] // k0, k1, r0, r1 in grid steps
+
+/** The planter's cells, as grid-step rectangles (an L leaves out its notch). */
+export function cellRects(p: Planter): Rect[] {
+  const out: Rect[] = []
+  for (let i = 0; i < p.n; i++)
+    for (let j = 0; j < p.m; j++)
+      if (!p.missing?.includes(`${i},${j}`)) out.push([p.k + i * CELL, p.k + (i + 1) * CELL, p.r + j * CELL, p.r + (j + 1) * CELL])
+  return out
+}
+
+// A bench: a metal seat 18 in. deep off the planter wall, bolted through the wall from outside into a
+// plate on the inside (Adam, 12-21). Its footprint counts as planter.
+export const BENCH_D = 1.5 // ft
+const BD = BENCH_D / SUB
+
+/** Footprint of the bench on face `face` of cell (i, j) (i along, j across, in the planter's order). */
+export function benchRect(p: Planter, i: number, j: number, face: string): Rect {
+  const k0 = p.k + i * CELL
+  const r0 = p.r + j * CELL
+  if (face === '-x') return [k0 - BD, k0, r0, r0 + CELL]
+  if (face === '+x') return [k0 + CELL, k0 + CELL + BD, r0, r0 + CELL]
+  if (face === '-y') return [k0, k0 + CELL, r0 - BD, r0]
+  return [k0, k0 + CELL, r0 + CELL, r0 + CELL + BD]
+}
+
+/** The planter's benches (keys "i,j,face"), as grid-step rectangles. */
+export const benchRects = (p: Planter): Rect[] =>
+  (p.benches ?? []).map((b) => {
+    const [i, j, face] = b.split(',')
+    return benchRect(p, +i, +j, face)
+  })
+
+/** Everything a planter takes up: its cells and its benches, which count as planter (Adam, 12-21). */
+export const footprint = (p: Planter): Rect[] => [...cellRects(p), ...benchRects(p)]
+
+/** A planter's extent along its line, benches included, in grid steps from the line's start. */
+export function spanOf(p: Planter): [number, number] {
+  const f = footprint(p)
+  return [Math.min(...f.map((q) => q[0])), Math.max(...f.map((q) => q[1]))]
+}
+
+/** True if the rectangles overlap (more than touching). */
+export const overlaps = (a: Rect, b: Rect) => a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3]
 
 /** Pieces closer than APART, merged into groups (sorted). */
 function groupsOf(spans: [number, number][]) {
@@ -266,27 +308,25 @@ export function lineZone(L: Line, planters: Planter[], marks: Mark[] = []): Line
   for (const mk of marks) if (mk.line === L.id) clearAround(L, n, all, mk.s0, mk.s1, mk.t0, mk.t1, MARK_CLEAR[mk.kind])
 
   const mine = planters.filter((p) => p.line === L.id)
-  for (const p of mine) {
-    const [a, b] = spanOf(p)
-    const ta = p.r
-    const tb = p.r + p.m * CELL
-    // GAP ft around each planter (pieces of a group sit 3 ft apart; touching pieces make one piece).
-    const k0 = Math.max(0, Math.floor(a - GAP / SUB))
-    const k1 = Math.min(n - 1, Math.ceil(b + GAP / SUB))
-    for (let k = k0; k <= k1; k++)
-      for (let r = ROW0; r < R; r++)
-        if (rectDist(k, k + 1, r, r + 1, a, b, ta, tb) * SUB < GAP - 1e-6) for (const f of all) f[k * R + r] = 0
-    // The clear path between this planter and the other strip, over the planter's length. DOT
-    // also wants it for 15 ft either side (p.13); that is not checked (general warnings).
-    const other = free[p.side === 'curb' ? 'bldg' : 'curb']
-    for (let k = Math.max(0, a); k < Math.min(n, b); k++) {
-      const C = st.clear[k]
-      for (let r = ROW0; r < R; r++) {
-        const near = p.side === 'curb' ? r * SUB < tb * SUB + C - 1e-6 : (r + 1) * SUB > ta * SUB - C + 1e-6
-        if (near) other[k * R + r] = 0
+  for (const p of mine)
+    for (const [a, b, ta, tb] of footprint(p)) {
+      // GAP ft around each cell and bench of a planter (pieces of a group sit 3 ft apart; touching pieces make one piece).
+      const k0 = Math.max(0, Math.floor(a - GAP / SUB))
+      const k1 = Math.min(n - 1, Math.ceil(b + GAP / SUB))
+      for (let k = k0; k <= k1; k++)
+        for (let r = ROW0; r < R; r++)
+          if (rectDist(k, k + 1, r, r + 1, a, b, ta, tb) * SUB < GAP - 1e-6) for (const f of all) f[k * R + r] = 0
+      // The clear path between this planter and the other strip, over the planter's length. DOT
+      // also wants it for 15 ft either side (p.13); that is not checked (general warnings).
+      const other = free[p.side === 'curb' ? 'bldg' : 'curb']
+      for (let k = Math.max(0, a); k < Math.min(n, b); k++) {
+        const C = st.clear[k]
+        for (let r = ROW0; r < R; r++) {
+          const near = p.side === 'curb' ? r * SUB < tb * SUB + C - 1e-6 : (r + 1) * SUB > ta * SUB - C + 1e-6
+          if (near) other[k * R + r] = 0
+        }
       }
     }
-  }
 
   // Nothing that would make a group longer than GROUP. Groups are counted per strip [assumption, 12-21].
   for (const side of SIDES) {
@@ -303,7 +343,7 @@ const lineCache = new Map<string, { key: string; zone: LineZone }>() // last zon
 function lineZoneCached(L: Line, planters: Planter[], marks: Mark[]) {
   const mine = planters.filter((p) => p.line === L.id)
   const mk = marks.filter((m) => m.line === L.id)
-  const key = JSON.stringify([mine.map(({ side, k, n, r, m }) => [side, k, n, r, m]), mk.map(({ kind, s0, s1, t0, t1 }) => [kind, s0, s1, t0, t1])])
+  const key = JSON.stringify([mine.map(({ side, k, n, r, m, missing, benches }) => [side, k, n, r, m, missing ?? [], benches ?? []]), mk.map(({ kind, s0, s1, t0, t1 }) => [kind, s0, s1, t0, t1])])
   const hit = lineCache.get(L.id)
   if (hit && hit.key === key) return hit.zone
   const zone = lineZone(L, mine, mk)
@@ -329,6 +369,24 @@ function fits(z: LineZone, side: Side, k: number, n: number, r: number, m: numbe
   for (let c = k; c < k + n * CELL; c++) for (let q = r; q < r + m * CELL; q++) if (!ok[c * R + q]) return false
   return true
 }
+
+/** True if the grid-step rectangle is all free on that side. */
+export function fitsRect(z: LineZone, side: Side, [k0, k1, r0, r1]: Rect) {
+  if (k0 < 0 || k1 > z.n || r0 < 0 || r1 > R) return false
+  const ok = z.free[side]
+  for (let c = k0; c < k1; c++) for (let q = r0; q < r1; q++) if (!ok[c * R + q]) return false
+  return true
+}
+
+/** True if planter p's cells and benches all fit with its corner at column k, row r. */
+const fitsCells = (z: LineZone, side: Side, p: Planter, k: number, r: number) => footprint({ ...p, k, r }).every((q) => fitsRect(z, side, q))
+
+/** The groups of planters on one strip of a line. */
+export const groupsOn = (others: Planter[], line: string, side: Side) => groupsOf(others.filter((q) => q.line === line && q.side === side).map(spanOf))
+
+/** True if a piece spanning [a, b] (grid steps) is at most MAX_CELLS cells long and keeps its group within GROUP ft. */
+export const spanOk = (groups: [number, number][], [a, b]: [number, number]) =>
+  b - a <= MAX_CELLS * CELL && (!groups.length || joinedLength(groups, a, b) <= GROUP + 1e-6)
 
 const groupOk = (groups: [number, number][], k: number, n: number) => !groups.length || joinedLength(groups, k, k + n * CELL) <= GROUP + 1e-6
 
@@ -420,8 +478,9 @@ export function placeAt(zones: Map<string, LineZone>, others: Planter[], p: Plan
       const k = k0 + dk
       const r = r0 + dr
       for (const side of p.side === 'bldg' ? (['bldg', 'curb'] as Side[]) : SIDES) {
-        const groups = groupsOf(others.filter((q) => q.line === z.line.id && q.side === side).map(spanOf))
-        if (fits(z, side, k, p.n, r, p.m) && groupOk(groups, k, p.n)) return { ...p, line: z.line.id, side, k, r }
+        const groups = groupsOn(others, z.line.id, side)
+        const q = { ...p, line: z.line.id, side, k, r }
+        if (fitsCells(z, side, p, k, r) && spanOk(groups, spanOf(q))) return q
       }
     }
   }

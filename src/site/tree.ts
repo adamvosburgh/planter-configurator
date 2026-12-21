@@ -7,7 +7,7 @@ const DEPTH = 3 // ft of soil: one module
 export const SOIL_TOP = 3 // ft above the sidewalk: soil fills to the rim (no freeboard, 12-18)
 
 /** Soil in a planter, cubic feet. */
-export const soilCf = (p: Planter) => p.n * p.m * MODULE * MODULE * DEPTH
+export const soilCf = (p: Planter) => (p.n * p.m - (p.missing?.length ?? 0)) * MODULE * MODULE * DEPTH
 
 const CF_PER_SF = 2 // [assumption: urban-forestry rule of thumb, ~2 cf of soil per sf of crown projection; not checked]
 const SPREAD_MAX = 20 // ft [assumption: Japanese tree lilac's mature spread, from memory]

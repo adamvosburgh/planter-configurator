@@ -1,5 +1,6 @@
 // Option C parts (data/production/models/optionC.glb, from data/processing/05_export_modules.py)
-// and which part goes in each cell: pick() and place() from data/temp/lap_optionC.py.
+// and which part goes in each cell: pick() and place() from data/temp/lap_optionC.py, plus the
+// InsideCorner post at an L, S or T's inside corners (inside_corners() there, 12-21).
 import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -88,12 +89,37 @@ export function place(name: string, k: number, i: number, j: number) {
   return { rotY: a, x: dx, z: -dy }
 }
 
-/** Walls of cell (i, j) in an n x m planter. */
-export function wallsOf(i: number, j: number, n: number, m: number) {
+type Has = (i: number, j: number) => boolean
+
+/** Walls of cell (i, j): every side without a neighboring cell. */
+export function wallsAt(has: Has, i: number, j: number) {
   const w: string[] = []
-  if (i === 0) w.push('-x')
-  if (i === n - 1) w.push('+x')
-  if (j === 0) w.push('-y')
-  if (j === m - 1) w.push('+y')
+  if (!has(i - 1, j)) w.push('-x')
+  if (!has(i + 1, j)) w.push('+x')
+  if (!has(i, j - 1)) w.push('-y')
+  if (!has(i, j + 1)) w.push('+y')
   return w
+}
+
+/**
+ * InsideCorner posts: at each grid point where exactly 3 of the 4 cells around are filled. The
+ * post's block has its empty cell at +x, +y; `rotY` turns that to the planter's empty cell.
+ * Position in feet, three.js local axes like place().
+ */
+export function insideCorners(has: Has, n: number, m: number) {
+  const turns: Record<string, number> = { '1,1': 0, '-1,1': 1, '-1,-1': 2, '1,-1': 3 }
+  const out: { x: number; z: number; rotY: number }[] = []
+  for (let a = 1; a < n; a++)
+    for (let b = 1; b < m; b++) {
+      const empty = (
+        [
+          [a - 1, b - 1, -1, -1],
+          [a, b - 1, 1, -1],
+          [a - 1, b, -1, 1],
+          [a, b, 1, 1],
+        ] as const
+      ).filter(([i, j]) => !has(i, j))
+      if (empty.length === 1) out.push({ x: (36 * a) / 12, z: (-36 * b) / 12, rotY: (turns[`${empty[0][2]},${empty[0][3]}`] * Math.PI) / 2 })
+    }
+  return out
 }

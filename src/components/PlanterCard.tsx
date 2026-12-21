@@ -5,7 +5,7 @@ import { useWarnings } from '../warnings/useWarnings'
 
 /** The selected planter: size, sidewalk width, and its location-tied approval risks. */
 export function PlanterCard() {
-  const { planters, selected, remove } = useDesignStore()
+  const { planters, selected, remove, setLight } = useDesignStore()
   const warnings = useWarnings()
   const p = planters.find((q) => q.id === selected)
   if (!p) return null
@@ -17,6 +17,14 @@ export function PlanterCard() {
       <div className="row">{along} ft along the curb × {across} ft across × 3 ft high</div>
       <div className="row">{soilCf(p)} cf of soil</div>
       <div className="row">sidewalk ≈ {Math.round(planterWidth(p) * 10) / 10} ft wide</div>
+      {!!p.benches?.length && (
+        <div className="row">
+          bench: {p.benches.length} × 3 ft metal module{p.benches.length > 1 ? 's' : ''}
+        </div>
+      )}
+      <label className="row" data-ui="planter-card/light">
+        <input type="checkbox" checked={!!p.light} onChange={(e) => setLight(p.id, e.target.checked)} /> uplight at the tree
+      </label>
       <section data-ui="planter-card/warnings">
         <h4 className={list.length ? 'warn' : ''}>{list.length ? `⚠ ${list.length} approval risks` : 'no location flags'}</h4>
         <ul className="risks">

@@ -30,6 +30,7 @@ export function ControlsPanel() {
         <div className="seg">
           <button className={tool === 'draw' ? 'on' : ''} onClick={() => setTool('draw')}>draw · move</button>
           <button className={tool === 'erase' ? 'on' : ''} onClick={() => setTool('erase')}>erase</button>
+          <button className={tool === 'bench' ? 'on' : ''} onClick={() => setTool('bench')}>bench</button>
         </div>
         <div className="seg" style={{ marginTop: '0.4rem' }} data-ui="controls/marks">
           <button className={tool === 'door' ? 'on' : ''} onClick={() => setTool('door')}>door</button>
@@ -41,9 +42,11 @@ export function ControlsPanel() {
         </div>
         <p className="note">
           {tool === 'draw'
-            ? 'Drag inside a box to draw; drag a planter to move it; drag anywhere else to pan. The boxes show where DOT siting rules leave room, along the curb and along the building, and update as you draw; dots are a 1 ft grid; planters snap to 6 in. One piece is at most 15 ft.'
+            ? 'Drag inside a box to draw; drag a planter to move it; drag anywhere else to pan. The boxes show where DOT siting rules leave room, along the curb and along the building, and update as you draw; dots are a 1 ft grid; planters snap to 6 in. One piece is at most 15 ft. The cells marked + beside the selected planter are where it can grow: drag from one to add cells (an L, S or T).'
             : tool === 'erase'
               ? 'Click a planter cell to remove it. A cell taken from the middle leaves two pieces 3 ft apart. Click a door or cellar door to remove it. Drag to pan.'
+              : tool === 'bench'
+                ? 'Hover a planter wall to see a 3 ft metal bench module there (red where it doesn’t fit); click to add it, click a bench to remove it. A bench counts as part of the planter: it keeps out of the clear path and clearances, and counts toward the 15 ft.'
               : tool === 'door'
                 ? 'Click a facade to place a 3 ft door there. Planters keep 5 ft from it.'
                 : 'Click a facade to place a cellar door there (4 ft along it, 5 ft out). Planters keep 3 ft from it.'}{' '}

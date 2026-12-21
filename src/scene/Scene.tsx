@@ -51,7 +51,7 @@ function Sun() {
   )
 }
 
-const CURSOR = { pan: 'grab', draw: 'crosshair', move: 'move', erase: 'pointer' }
+const CURSOR = { pan: 'grab', draw: 'crosshair', move: 'move', erase: 'pointer', grow: 'copy', bench: 'pointer' } // grow: the + cursor (12-21)
 
 /** Right-drag turns, wheel zooms; left-drag pans in pan mode and draws in draw mode. */
 function Controls() {

@@ -1,7 +1,7 @@
 // Dimensions shown on the planter being drawn or the selected one (12-19): its length, the
 // distance to the curb and to the building line, and the clear distance to the nearest street
 // object or planter on each side along the curb.
-import type { Planter } from '../state/useDesignStore'
+import { cellList, hasCell, treeSpot, type Planter } from '../state/useDesignStore'
 import { boxCorners, fromFrame, inInfill, MODULE, onSidewalk, sidewalkDepth, toFrame } from './geom'
 import { lineById } from './lines'
 import { grates, site } from './site'
@@ -67,7 +67,10 @@ export function dimsOf(p: Planter, others: Planter[]): Dim[] {
   const ta = p.r * SUB
   const tb = ta + p.m * MODULE
   const tm = (ta + tb) / 2
-  const sx = s0 + MODULE / 2 // the across dimensions run through the first cell
+  // The across dimensions run through the first cell on that side (an L may not have one in its first column).
+  const sxAt = (j: number) => s0 + (Math.max(0, Array.from({ length: p.n }, (_, i) => i).findIndex((i) => hasCell(p, i, j))) + 0.5) * MODULE
+  const sx = sxAt(0) // curb side
+  const sxb = sxAt(p.m - 1) // building side
   const F = (s: number, t: number) => fromFrame(L, s, t)
   const bldg = p.side === 'bldg'
   const W = sidewalkDepth(L, sx) // curb to building line here, as the zone measures it
@@ -96,19 +99,27 @@ export function dimsOf(p: Planter, others: Planter[]): Dim[] {
   ]
 
   // Soil and the tree (12-21): the soil on the soil, tree height from the sidewalk at the crown's
-  // edge, crown width just over the crown, both along the curb through the planter's middle.
-  const sm = (s0 + s1) / 2
+  // edge, crown width just over the crown, both along the curb through the tree.
+  const [tx, ty] = treeSpot(p)
+  const sm = s0 + tx
+  const tt = ta + ty
   const tree = treeOf(p)
   const top = SOIL_TOP + tree.clear + tree.crown
   const R = tree.spread / 2
-  out.push({ key: 'soil', a: F(s0 + Math.min(MODULE, (s1 - s0) / 4), tm), b: F(s0 + Math.min(MODULE, (s1 - s0) / 4), tm), za: SOIL_TOP, zb: SOIL_TOP, label: `${soilCf(p)} cf soil`, note: true })
-  out.push({ key: 'treeH', a: F(sm + R + 0.6, tm), b: F(sm + R + 0.6, tm), za: 0, zb: top, tick: L.u, label: feetInches(top) })
-  out.push({ key: 'crown', a: F(sm - R, tm), b: F(sm + R, tm), za: top + 0.6, zb: top + 0.6, label: feetInches(tree.spread) })
+  // the soil note sits on a cell: a quarter along the middle, or an L's first cell if that is its notch
+  let soil: [number, number] = [s0 + Math.min(MODULE, (s1 - s0) / 4), tm]
+  if (!hasCell(p, Math.floor((soil[0] - s0) / MODULE), Math.floor((soil[1] - ta) / MODULE))) {
+    const [i, j] = cellList(p)[0]
+    soil = [s0 + (i + 0.5) * MODULE, ta + (j + 0.5) * MODULE]
+  }
+  out.push({ key: 'soil', a: F(...soil), b: F(...soil), za: SOIL_TOP, zb: SOIL_TOP, label: `${soilCf(p)} cf soil`, note: true })
+  out.push({ key: 'treeH', a: F(sm + R + 0.6, tt), b: F(sm + R + 0.6, tt), za: 0, zb: top, tick: L.u, label: feetInches(top) })
+  out.push({ key: 'crown', a: F(sm - R, tt), b: F(sm + R, tt), za: top + 0.6, zb: top + 0.6, label: feetInches(tree.spread) })
 
   // Building line: walk out from the planter until the sidewalk ends.
   let t = tb
-  while (t < tb + 40 && (onSidewalk(F(sx, t + 0.25)) || inInfill(F(sx, t + 0.25)))) t += 0.25
-  if (t > tb + 0.01) out.push({ key: 'bldg', a: F(sx, tb), b: F(sx, t), label: feetInches(t - tb), rule: bldg ? undefined : clearRule })
+  while (t < tb + 40 && (onSidewalk(F(sxb, t + 0.25)) || inInfill(F(sxb, t + 0.25)))) t += 0.25
+  if (t > tb + 0.01) out.push({ key: 'bldg', a: F(sxb, tb), b: F(sxb, t), label: feetInches(t - tb), rule: bldg ? undefined : clearRule })
 
   // Nearest neighbor each way along the curb, among objects on this sidewalk and planters on this line.
   const spans: [number, number, string][] = [] // s range and what it is: an object type or 'planter'
