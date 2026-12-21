@@ -1,7 +1,7 @@
 import { site } from '../site/site'
 import { useDesignStore } from '../state/useDesignStore'
 
-/** Data for the building or street object under the cursor (pan mode). */
+/** Data for the building or street object under the cursor. */
 export function HoverTip() {
   const hover = useDesignStore((s) => s.hover)
   if (!hover) return null

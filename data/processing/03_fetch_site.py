@@ -5,6 +5,7 @@ Run from the repo root:
 
 Writes data/original/site/broadway-e13/<layer>.geojson (signs: .json) and fetch_log.txt.
 Files that already exist are skipped, so it is safe to rerun. About 2.5 MB in all.
+Added 12-21: street centerlines and roadbed intersections (about 30 KB).
 MapPLUTO is not downloaded; build_site reads the local copy in ../pluto-embeddings.
 """
 import datetime
@@ -47,7 +48,16 @@ LAYERS = {
     "signs":           (NYC, "nfid-uabd", ("xy", "sign_x_coord", "sign_y_coord")),
     "subway":          (NYS, "i9wp-a4ja", ("geom", "entrance_georeference")),  # MTA entrances/exits
     "historic":        (NYC, "skyk-mpzq", ("geom", "the_geom")),      # LPC historic districts
+    "centerline":      (NYC, "inkn-q76z", ("geom", "the_geom")),      # CSCL street centerline: direction, lanes
 }
+# Only these columns of a layer (the rest are large and unused).
+SELECT = {
+    "centerline": "the_geom,physicalid,full_street_name,trafdir,number_travel_lanes,number_park_lanes,"
+                  "bike_lane,bike_trafdir,streetwidth,rw_type,segment_type",
+}
+# Planimetric 2022 roadbed (ArcGIS, not on Socrata): intersection polygons, in EPSG:2263.
+# The layer's driveway class (350030) has no features in this window (checked 12-21).
+ROADBED = "https://services6.arcgis.com/yG5s3afENB5iO9fj/ArcGIS/rest/services/Roadbed_2022/FeatureServer/20/query"
 
 
 def where(f):
@@ -68,8 +78,10 @@ def main():
         if os.path.exists(path):
             print(f"skip  {name} (exists)")
             continue
-        r = requests.get(f"{portal}/resource/{ds}.{fmt}",
-                         params={"$where": where(f), "$limit": 50000}, timeout=300)
+        params = {"$where": where(f), "$limit": 50000}
+        if name in SELECT:
+            params["$select"] = SELECT[name]
+        r = requests.get(f"{portal}/resource/{ds}.{fmt}", params=params, timeout=300)
         r.raise_for_status()
         data = r.json()
         n = len(data["features"]) if fmt == "geojson" else len(data)
@@ -77,6 +89,21 @@ def main():
             fh.write(r.text)
         total += len(r.content)
         line = f"{name:16s} {ds}  {n:5d} features  {len(r.content) / 1e3:7.1f} KB  {r.url}"
+        print(line)
+        log.append(line)
+    path = os.path.join(OUT, "intersections.geojson")
+    if os.path.exists(path):
+        print("skip  intersections (exists)")
+    else:
+        r = requests.post(ROADBED, data={
+            "where": "SUB_FEATURE_CODE=350010", "geometry": f"{X0},{Y0},{X1},{Y1}",
+            "geometryType": "esriGeometryEnvelope", "inSR": 2263, "outSR": 2263,
+            "outFields": "SUB_FEATURE_CODE", "f": "geojson"}, timeout=300)
+        r.raise_for_status()
+        with open(path, "w") as fh:
+            fh.write(r.text)
+        total += len(r.content)
+        line = f"intersections    Roadbed_2022  {len(r.json()['features']):5d} features  {len(r.content) / 1e3:7.1f} KB  {ROADBED}"
         print(line)
         log.append(line)
     stamp = datetime.datetime.now().isoformat(timespec="seconds")

@@ -52,6 +52,7 @@ export default function CommentLayer() {
   const [on, setOn] = useState(false)
   const [list, setList] = useState<Comment[]>([])
   const [showResolved, setShowResolved] = useState(false)
+  const [listOpen, setListOpen] = useState(false)
   const [draft, setDraft] = useState<{ anchor: Anchor; x: number; y: number } | null>(null)
   const [text, setText] = useState('')
   const pins = useRef(new Map<number, HTMLElement>())
@@ -170,9 +171,11 @@ export default function CommentLayer() {
           <button className={on ? 'on' : ''} onClick={() => setOn(!on)}>
             {on ? 'commenting: click to place (esc)' : 'comment (C)'}
           </button>
-          <span className="dim">{open} open</span>
+          <button onClick={() => setListOpen(!listOpen)}>
+            {open} open {listOpen ? '–' : '+'}
+          </button>
         </div>
-        {shown.length > 0 && (
+        {listOpen && shown.length > 0 && (
           <ul>
             {shown.map((c) => (
               <li key={c.n} className={c.status}>
@@ -188,7 +191,7 @@ export default function CommentLayer() {
             ))}
           </ul>
         )}
-        {list.length > open && (
+        {listOpen && list.length > open && (
           <label className="row">
             <input type="checkbox" checked={showResolved} onChange={() => setShowResolved(!showResolved)} /> show resolved
           </label>

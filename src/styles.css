@@ -42,6 +42,7 @@ label.row { font-weight: 700; color: var(--text-primary); cursor: pointer; }
 .legend { margin-top: 0.4rem; display: flex; flex-direction: column; gap: 0.15rem; padding-left: 1.4rem; }
 .key { display: flex; align-items: center; gap: 0.4rem; font-size: 0.65rem; color: #444; }
 .sw { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.sw.sq { border-radius: 0; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
 .near { list-style: none; margin: 0; padding: 0; max-height: 200px; overflow-y: auto; border-top: 1px solid #eee; }
 .near button { width: 100%; display: flex; justify-content: space-between; gap: 0.5rem; border: 0; border-bottom: 1px solid #eee;
   padding: 0.25rem 0.1rem; text-align: left; font-size: 0.65rem; color: var(--text-primary); }
@@ -69,6 +70,11 @@ label.row { font-weight: 700; color: var(--text-primary); cursor: pointer; }
 .card h4.warn { color: var(--warn); }
 .card > button { margin-top: 0.8rem; }
 
+/* Dimension labels on the planter being drawn or selected */
+.dimlabel { position: absolute; left: 0; top: 0; pointer-events: none; }
+.dimlabel span { position: absolute; transform: translate(-50%, -50%); background: rgba(255, 255, 255, 0.92); font-size: 0.6rem; line-height: 1;
+  padding: 0.12rem 0.25rem; white-space: nowrap; }
+
 /* Warning marker over a planter */
 .marker { position: absolute; left: 0; top: 0; margin: -22px 0 0 -18px; pointer-events: auto; background: var(--warn); border: 1px solid var(--warn);
   color: #fff; font-size: 0.62rem; font-weight: 700; padding: 0.1rem 0.35rem; white-space: nowrap; }
@@ -88,9 +94,10 @@ body.commenting .cm-ui, body.commenting .cm-ui * { cursor: auto !important; }
 .cm-draft { position: fixed; z-index: 50; width: 260px; background: #fff; border: 1px solid var(--rule); padding: 0.4rem; font-size: 0.62rem; }
 .cm-draft textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--border); font-size: 0.7rem; padding: 0.3rem; resize: vertical; margin-top: 0.25rem; }
 .cm-draft textarea:focus { outline: none; border-color: var(--rule); }
-.cm-list { position: fixed; right: 12px; bottom: 12px; z-index: 40; width: 300px; max-height: 40%; overflow-y: auto; background: rgba(255, 255, 255, 0.96);
+/* Bottom center, clear of the warnings dock (top left) and the right column. */
+.cm-list { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 40; width: 340px; max-height: 40%; overflow-y: auto; background: rgba(255, 255, 255, 0.96);
   border: 1px solid var(--rule); padding: 0.4rem 0.5rem; font-size: 0.65rem; }
-.cm-head { display: flex; justify-content: space-between; align-items: center; }
+.cm-head { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; }
 .cm-head button.on { background: #000; color: #fff; border-color: #000; }
 .cm-list ul { list-style: none; margin: 0.4rem 0 0; padding: 0; }
 .cm-list li { display: flex; gap: 0.4rem; align-items: flex-start; padding: 0.3rem 0; border-top: 1px solid #eee; }

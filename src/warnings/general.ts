@@ -11,7 +11,7 @@ export const GENERAL: GeneralWarning[] = [
   { key: 'cellar', title: 'Cellar doors, areaways, grates', text: '3 ft from cellar doors, areaways, sidewalk grates, utility covers, and transformer vaults; confirm cellar access with the owner. Not mapped.' },
   { key: 'vaults', title: 'Sidewalk vaults', text: 'Vaults may sit under the sidewalk. Design for a 600 psf live load. Not mapped.' },
   { key: 'fire', title: 'Fire escapes', text: 'Not under a fire escape, and 5 ft from where its ladder lands. Not mapped.' },
-  { key: 'corners', title: 'Crosswalks and corners', text: '10 ft from a crosswalk’s outside edge; nothing in the corner quadrant; 10 ft from driveways; 5 ft back from a stop bar. Not mapped here.' },
+  { key: 'corners', title: 'Crosswalks and corners', text: 'The grid stays out of the corner quadrant and 10 ft past it, worked out from lot lines,. Crosswalks and stop bars are drawn from the street centerline, not surveyed. Driveways (10 ft) are not mapped: check them.' },
   { key: 'signs', title: 'Street signs', text: '3 ft from sign poles (10 ft from wayfinding signs). Sign locations in the DOT data are approximate, so they aren’t shown.' },
   { key: 'other', title: 'Lights, mailboxes, newsstands', text: '4 ft from street lights and mailboxes; 15 ft from newsstands. Not in this data.' },
   { key: 'busstop', title: 'Bus stops', text: '15 ft along the whole stop, not just the shelter. The stop’s length isn’t mapped.' },

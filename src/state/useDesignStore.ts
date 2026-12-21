@@ -1,19 +1,27 @@
 import { create } from 'zustand'
 import { DEFAULT_FOCUS } from '../site/focus'
-import { MODULE, SETBACK, fromFrame, toFrame, type Frame } from '../site/geom'
+import { fromFrame, MODULE } from '../site/geom'
+import { lineById } from '../site/lines'
 import type { XY } from '../site/types'
+import { CELL, SUB, type Anchor } from '../site/zone'
 
-/** One planter: a rectangle of MODULE cells in the grid frame of its curb. */
-export interface Planter extends Frame {
+/**
+ * One planter: n cells along a curb line from column k (SUB ft steps from the line's start),
+ * m rows of cells across from row r (SUB ft steps from the curb).
+ */
+export interface Planter {
   id: string
-  i0: number
-  i1: number
-  j0: number
-  j1: number
+  line: string
+  k: number
+  n: number
+  r: number
+  m: number
 }
 
-export type Tool = 'pan' | 'draw'
-export type Layer = 'buildings' | 'objects' | 'widths'
+export type Tool = 'draw' | 'erase'
+/** What a left-drag would do where the pointer is (12-21: no separate pan tool). */
+export type HoverMode = 'pan' | 'draw' | 'move' | 'erase'
+export type Layer = 'buildings' | 'objects' | 'cars' | 'widths'
 
 export interface Hover {
   kind: 'object' | 'building'
@@ -27,14 +35,30 @@ interface DesignState {
   planters: Planter[]
   selected: string | null
   draft: Planter | null
+  reach: [number, number] | null // columns the draft can still grow over
+  hoverCell: { line: string; cell: Anchor } | null // draw tool: the cell under the pointer
+  moving: string | null // planter being dragged to a new place; the draft is its new position
   tool: Tool
   layers: Record<Layer, boolean>
   hover: Hover | null
+  hoverMode: HoverMode
+  dragging: boolean // a draw or move drag is under way
+  past: Planter[][] // undo stack
+  future: Planter[][] // redo stack
+  setHoverMode: (m: HoverMode) => void
+  setDragging: (d: boolean) => void
+  undo: () => void
+  redo: () => void
   setFocus: (bbl: string) => void
   setTool: (t: Tool) => void
   toggleLayer: (l: Layer) => void
-  setDraft: (p: Planter | null) => void
+  setDraft: (p: Planter | null, reach?: [number, number] | null) => void
+  setHoverCell: (h: { line: string; cell: Anchor } | null) => void
   commitDraft: () => void
+  addPlanter: (p: Planter) => void
+  startMove: (id: string) => void
+  commitMove: () => void
+  eraseCell: (id: string, i: number) => void
   select: (id: string | null) => void
   remove: (id: string) => void
   setHover: (h: Hover | null) => void
@@ -42,61 +66,114 @@ interface DesignState {
 
 let next = 1
 
-/** The planter covering the drag from a to b, both in site feet, in frame f. */
-export function planterFromDrag(f: Frame, a: XY, b: XY): Planter {
-  const [s0, t0] = toFrame(f, a)
-  const [s1, t1] = toFrame(f, b)
-  const cell = (v: number) => Math.floor(v / MODULE)
-  // Drags are capped near the start cell so a slip doesn't fill a block (not a design rule).
-  const clamp = (a: number, b: number, max: number) => Math.max(a - max, Math.min(a + max, b))
-  const [ia, ja] = [cell(s0), cell(t0 - SETBACK)]
-  const [ib, jb] = [clamp(ia, cell(s1), 30), clamp(ja, cell(t1 - SETBACK), 6)]
-  return { ...f, id: 'draft', i0: Math.min(ia, ib), i1: Math.max(ia, ib), j0: Math.min(ja, jb), j1: Math.max(ja, jb) }
-}
+const HISTORY = 100 // undo steps kept
 
-/** Center of cell (i, j), in site feet. */
-export const cellCenter = (p: Planter, i: number, j: number) =>
-  fromFrame(p, (i + 0.5) * MODULE, SETBACK + (j + 0.5) * MODULE)
+/** A change to the planters that undo can take back. */
+const record = (s: { planters: Planter[]; past: Planter[][] }, planters: Planter[]) => ({
+  planters,
+  past: [...s.past, s.planters].slice(-HISTORY),
+  future: [],
+})
+
+const keep = (id: string | null, ps: Planter[]) => (id && ps.some((p) => p.id === id) ? id : null)
+
+/** Center of cell (i, j) of the planter, in site feet. */
+export function cellCenter(p: Planter, i: number, j: number): XY {
+  const L = lineById(p.line)
+  return fromFrame(L, L.s0 + p.k * SUB + (i + 0.5) * MODULE, p.r * SUB + (j + 0.5) * MODULE)
+}
 
 export function cells(p: Planter) {
   const out: { i: number; j: number; c: XY }[] = []
-  for (let i = p.i0; i <= p.i1; i++) for (let j = p.j0; j <= p.j1; j++) out.push({ i, j, c: cellCenter(p, i, j) })
+  for (let i = 0; i < p.n; i++) for (let j = 0; j < p.m; j++) out.push({ i, j, c: cellCenter(p, i, j) })
   return out
 }
 
 /** Outline corners in site feet. */
 export function outline(p: Planter): XY[] {
-  const s0 = p.i0 * MODULE
-  const s1 = (p.i1 + 1) * MODULE
-  const t0 = SETBACK + p.j0 * MODULE
-  const t1 = SETBACK + (p.j1 + 1) * MODULE
-  return [fromFrame(p, s0, t0), fromFrame(p, s1, t0), fromFrame(p, s1, t1), fromFrame(p, s0, t1)]
+  const L = lineById(p.line)
+  const s0 = L.s0 + p.k * SUB
+  const s1 = s0 + p.n * MODULE
+  const t0 = p.r * SUB
+  const t1 = t0 + p.m * MODULE
+  return [fromFrame(L, s0, t0), fromFrame(L, s1, t0), fromFrame(L, s1, t1), fromFrame(L, s0, t1)]
 }
 
-export const planterSize = (p: Planter) => ({
-  along: (p.i1 - p.i0 + 1) * MODULE,
-  across: (p.j1 - p.j0 + 1) * MODULE,
-})
+export const planterSize = (p: Planter) => ({ along: p.n * MODULE, across: p.m * MODULE })
+
+/** Rotation of the planter's curb line, radians from +x. */
+export const planterRot = (p: Planter) => {
+  const { u } = lineById(p.line)
+  return Math.atan2(u[1], u[0])
+}
+
+export const samePlanter = (a: Planter | null, b: Planter | null) =>
+  !!a && !!b && a.line === b.line && a.k === b.k && a.n === b.n && a.r === b.r && a.m === b.m
 
 export const useDesignStore = create<DesignState>((set, get) => ({
   focus: DEFAULT_FOCUS,
   planters: [],
   selected: null,
   draft: null,
+  reach: null,
+  hoverCell: null,
+  moving: null,
   tool: 'draw',
-  layers: { buildings: true, objects: true, widths: true },
+  layers: { buildings: true, objects: true, cars: true, widths: true },
   hover: null,
+  hoverMode: 'pan',
+  dragging: false,
+  past: [],
+  future: [],
+  setHoverMode: (hoverMode) => get().hoverMode !== hoverMode && set({ hoverMode }),
+  setDragging: (dragging) => set({ dragging }),
+  undo: () =>
+    set((s) => {
+      const prev = s.past[s.past.length - 1]
+      if (!prev) return {}
+      return { planters: prev, past: s.past.slice(0, -1), future: [s.planters, ...s.future], selected: keep(s.selected, prev) }
+    }),
+  redo: () =>
+    set((s) => {
+      const nxt = s.future[0]
+      if (!nxt) return {}
+      return { planters: nxt, past: [...s.past, s.planters], future: s.future.slice(1), selected: keep(s.selected, nxt) }
+    }),
   setFocus: (focus) => set({ focus }),
   setTool: (tool) => set({ tool, hover: null }),
   toggleLayer: (l) => set((s) => ({ layers: { ...s.layers, [l]: !s.layers[l] } })),
-  setDraft: (draft) => set({ draft }),
+  setDraft: (draft, reach = null) => set({ draft, reach }),
+  setHoverCell: (hoverCell) => set({ hoverCell }),
   commitDraft: () => {
     const d = get().draft
     if (!d) return
     const id = `P${next++}`
-    set((s) => ({ planters: [...s.planters, { ...d, id }], draft: null, selected: id }))
+    set((s) => ({ ...record(s, [...s.planters, { ...d, id }]), draft: null, reach: null, selected: id }))
   },
+  addPlanter: (p) => set((s) => ({ planters: [...s.planters, { ...p, id: `P${next++}` }] })),
+  startMove: (id) => set((s) => ({ moving: id, selected: id, draft: s.planters.find((p) => p.id === id) ?? null, reach: null })),
+  commitMove: () =>
+    set((s) => {
+      const old = s.planters.find((p) => p.id === s.moving) ?? null
+      const changed = s.draft && !samePlanter(old, s.draft)
+      return {
+        ...(changed ? record(s, s.planters.map((p) => (p.id === s.moving ? { ...s.draft!, id: p.id } : p))) : {}),
+        moving: null,
+        draft: null,
+      }
+    }),
+  /** Remove cell column i of a planter, splitting it in two if the cell was in the middle. */
+  eraseCell: (id, i) =>
+    set((s) => {
+      const p = s.planters.find((q) => q.id === id)
+      if (!p) return {}
+      const parts: Planter[] = []
+      if (i > 0) parts.push({ ...p, n: i })
+      if (i < p.n - 1) parts.push({ ...p, k: p.k + (i + 1) * CELL, n: p.n - i - 1 })
+      parts.forEach((q, n) => (q.id = n === 0 ? id : `P${next++}`))
+      return { ...record(s, s.planters.flatMap((q) => (q.id === id ? parts : [q]))), selected: parts.length ? id : null }
+    }),
   select: (selected) => set({ selected }),
-  remove: (id) => set((s) => ({ planters: s.planters.filter((p) => p.id !== id), selected: null })),
+  remove: (id) => set((s) => ({ ...record(s, s.planters.filter((p) => p.id !== id)), selected: null })),
   setHover: (hover) => set({ hover }),
 }))

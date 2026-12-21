@@ -19,6 +19,38 @@ export interface Focus {
 
 const add = (a: XY, b: XY, k = 1): XY => [a[0] + b[0] * k, a[1] + b[1] * k]
 
+// The scene is cut to the focus property's street [assumption, tuned by eye]:
+export const CORRIDOR_LENGTH = 250 // ft each way along the street
+export const CORRIDOR_MARGIN = 25 // ft past each property line, so the lots read as an edge
+
+/** Center of the street in front of the property. */
+export const streetCenter = (f: Focus): XY => add(f.mid, f.n, f.row / 2)
+
+export function inCorridor(f: Focus, p: XY, pad = 0) {
+  const c = streetCenter(f)
+  const d: XY = [p[0] - c[0], p[1] - c[1]]
+  return (
+    Math.abs(d[0] * f.u[0] + d[1] * f.u[1]) <= CORRIDOR_LENGTH + pad &&
+    Math.abs(d[0] * f.n[0] + d[1] * f.n[1]) <= f.row / 2 + CORRIDOR_MARGIN + pad
+  )
+}
+
+/** Axis-aligned bounds of the corridor, in site feet: x0, y0, x1, y1. */
+export function corridorBox(f: Focus): [number, number, number, number] {
+  const c = streetCenter(f)
+  const a = CORRIDOR_LENGTH
+  const b = f.row / 2 + CORRIDOR_MARGIN
+  const pts = [
+    [a, b],
+    [a, -b],
+    [-a, b],
+    [-a, -b],
+  ].map(([x, y]) => add(add(c, f.u, x), f.n, y))
+  const xs = pts.map((p) => p[0])
+  const ys = pts.map((p) => p[1])
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+}
+
 /**
  * The lot's longest run of edges facing a sidewalk, and the street in front of it.
  * Known gap: a corner lot gets its longest side, which may not be the street of its address.

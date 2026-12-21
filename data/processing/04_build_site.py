@@ -23,6 +23,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 from shapely import STRtree
 from shapely.geometry import Point, box
+from shapely.ops import unary_union
 
 SITE = "broadway-e13"
 NAME = "Broadway / E 13 St"
@@ -59,6 +60,11 @@ OBJECT_TYPES = {
     "subway_stair": {"l": 15, "w": 6, "h": 3.5, "label": "subway stair"},   # orientation unknown: along curb
     "subway_easement": {"l": 4, "w": 4, "h": 0.2, "label": "subway entrance (in building)"},
 }
+
+# [assumption, 12-21] Distance from the curb to the center, ft. In the source data hydrants sit
+# ~8 ft in from the curb (median of 79) and meters on the curb line itself, which isn't where
+# they stand; both are moved to these offsets, keeping their position along the curb.
+CURB_OFFSET = {"hydrant": 2.0, "meter": 1.5}
 
 
 def load(name):
@@ -139,6 +145,19 @@ class Curbs:
         # fold to [-pi/2, pi/2): a box looks the same turned 180 degrees
         return round((ang + np.pi / 2) % np.pi - np.pi / 2, 3)
 
+    def snap(self, pt, dist, walk):
+        """pt moved to dist ft from the nearest curb, on the side where the sidewalk is."""
+        line = self.parts[self.tree.nearest(pt)]
+        q = line.interpolate(line.project(pt))
+        a = line.interpolate(max(line.project(pt) - 1, 0))
+        b = line.interpolate(min(line.project(pt) + 1, line.length))
+        tx, ty = b.x - a.x, b.y - a.y
+        n = np.hypot(tx, ty) or 1
+        nx, ny = -ty / n, tx / n
+        if not walk.contains(Point(q.x + nx, q.y + ny)):
+            nx, ny = -nx, -ny
+        return Point(q.x + nx * dist, q.y + ny * dist)
+
 
 def obj(kind, oid, pt, curbs, attrs):
     return {"id": oid, "type": kind, "x": r1(pt.x - OX), "y": r1(pt.y - OY),
@@ -158,11 +177,12 @@ def main():
     sidewalk = load("sidewalk")
     curbs_raw = load("curbs")
     curbs = Curbs(curbs_raw)
+    walk = sidewalk.geometry.union_all()
     objects = []
 
     # Hydrants
     for _, r in load("hydrants").iterrows():
-        objects.append(obj("hydrant", f"hyd-{r.unitid}", r.geometry, curbs, {}))
+        objects.append(obj("hydrant", f"hyd-{r.unitid}", curbs.snap(r.geometry, CURB_OFFSET["hydrant"], walk), curbs, {}))
 
     # Tree pits: street planting spaces (park ones dropped), with the living tree if any
     trees = load("trees")
@@ -177,7 +197,7 @@ def main():
         objects.append(obj("tree_pit", f"pit-{r.objectid}", r.geometry, curbs, a))
 
     for _, r in load("meters").iterrows():
-        objects.append(obj("meter", f"mtr-{r.meter_number}", r.geometry, curbs,
+        objects.append(obj("meter", f"mtr-{r.meter_number}", curbs.snap(r.geometry, CURB_OFFSET["meter"], walk), curbs,
                            {"status": s(r.status), "street": s(r.on_street)}))
     for _, r in load("bus_shelters").iterrows():
         objects.append(obj("bus_shelter", f"bus-{r.shelter_id}", r.geometry, curbs,
@@ -228,6 +248,13 @@ def main():
     lot_geo = [{"bbl": str(int(r.BBL)), "polys": polys(r.geometry)} for _, r in lot_polys.iterrows()]
 
     widths = width_points(sidewalk, ext)
+
+    # Infill: the slivers between the sidewalk and the lots (up to ~8 ft wide), which otherwise
+    # show as roadway along the building fronts. Pieces touching a curb are left out.
+    both = unary_union(list(sidewalk.geometry) + list(lot_polys.geometry))
+    gap = both.buffer(4, join_style="mitre").buffer(-4, join_style="mitre").difference(both)
+    curb_lines = unary_union(list(curbs_raw.geometry)).buffer(0.5)
+    infill = [g for g in getattr(gap, "geoms", [gap]) if g.area > 1 and not g.intersects(curb_lines)]
     hist = load("historic")
 
     site = {
@@ -245,6 +272,7 @@ def main():
         "historic": [p for g in clip(hist, ext).geometry for p in polys(g)] if len(hist) else [],
         "widths": [[r1(x - OX), r1(y - OY), r1(w)] for x, y, w in widths[["x", "y", "w"]].values],
         "objects": objects,
+        "infill": [p for g in infill for p in polys(g.intersection(ext).simplify(SIMPLIFY))],
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w") as f:

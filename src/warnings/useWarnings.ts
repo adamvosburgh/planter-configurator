@@ -5,7 +5,7 @@ import { planterWarnings, type Warning } from './rules'
 let cache: { key: Planter[] | null; val: Map<string, Warning[]> } = { key: null, val: new Map() }
 
 export function warningsFor(planters: Planter[]) {
-  if (cache.key !== planters) cache = { key: planters, val: new Map(planters.map((p) => [p.id, planterWarnings(p, planters)])) }
+  if (cache.key !== planters) cache = { key: planters, val: new Map(planters.map((p) => [p.id, planterWarnings(p)])) }
   return cache.val
 }
 

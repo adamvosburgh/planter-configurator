@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { ControlsPanel } from './components/ControlsPanel'
+import { DimLabels } from './components/DimLabels'
 import { HoverTip } from './components/HoverTip'
 import { Markers } from './components/Markers'
 import { PlanterCard } from './components/PlanterCard'
@@ -14,7 +15,12 @@ export default function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea')) return
-      const { selected, remove, select } = useDesignStore.getState()
+      const { selected, remove, select, undo, redo } = useDesignStore.getState()
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        return e.shiftKey ? redo() : undo()
+      }
+      if (e.ctrlKey && e.key.toLowerCase() === 'y') return redo()
       if (selected && (e.key === 'Backspace' || e.key === 'Delete')) remove(selected)
       if (e.key === 'Escape') select(null)
     }
@@ -28,6 +34,7 @@ export default function App() {
         <Scene />
       </div>
       <div className="layer overlay">
+        <DimLabels />
         <Markers />
       </div>
       <WarningsDock />

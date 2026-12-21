@@ -8,11 +8,12 @@ import { useWarnings } from '../warnings/useWarnings'
 const LAYERS: [Layer, string][] = [
   ['buildings', 'buildings'],
   ['objects', 'street objects'],
+  ['cars', 'parking (weekday 1 pm)'],
   ['widths', 'sidewalk width'],
 ]
 
 export function ControlsPanel() {
-  const { tool, setTool, layers, toggleLayer, planters, selected, select } = useDesignStore()
+  const { tool, setTool, layers, toggleLayer, planters, selected, select, past, future, undo, redo } = useDesignStore()
   const warnings = useWarnings()
   const focus = useDesignStore((s) => s.focus)
   const f = useMemo(() => focusOn(focus), [focus])
@@ -27,14 +28,18 @@ export function ControlsPanel() {
       <section data-ui="controls/tool">
         <h4>tool</h4>
         <div className="seg">
-          <button className={tool === 'draw' ? 'on' : ''} onClick={() => setTool('draw')}>draw planter</button>
-          <button className={tool === 'pan' ? 'on' : ''} onClick={() => setTool('pan')}>pan · inspect</button>
+          <button className={tool === 'draw' ? 'on' : ''} onClick={() => setTool('draw')}>draw · move</button>
+          <button className={tool === 'erase' ? 'on' : ''} onClick={() => setTool('erase')}>erase</button>
+        </div>
+        <div className="seg" style={{ marginTop: '0.4rem' }} data-ui="controls/history">
+          <button disabled={!past.length} onClick={undo} title="cmd/ctrl Z">undo</button>
+          <button disabled={!future.length} onClick={redo} title="cmd/ctrl shift Z">redo</button>
         </div>
         <p className="note">
           {tool === 'draw'
-            ? 'Drag on a sidewalk. Cells snap to a 3 ft grid that starts 18 in. back from the nearest curb.'
-            : 'Drag to pan. Hover a building or object for its data.'}{' '}
-          Right-drag turns the view; scroll zooms.
+            ? 'Drag inside a box to draw; drag a planter to move it; drag anywhere else to pan. The boxes show where DOT siting rules leave room, and update as you draw; dots are a 1 ft grid. One piece is at most 15 ft.'
+            : 'Click a planter cell to remove it. A cell taken from the middle leaves two pieces 3 ft apart. Drag to pan.'}{' '}
+          Hover a building or object for its data. Right-drag turns the view; scroll zooms.
         </p>
       </section>
       <section data-ui="controls/layers">
@@ -48,7 +53,7 @@ export function ControlsPanel() {
           <div className="legend">
             {WIDTH_KEY.map((k) => (
               <div className="key" key={k.label}>
-                <span className="sw" style={{ background: k.color }} /> {k.label}
+                <span className="sw sq" style={{ background: k.color }} /> {k.label}
               </div>
             ))}
           </div>

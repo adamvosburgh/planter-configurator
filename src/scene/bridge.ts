@@ -29,6 +29,7 @@ export const bridge: {
   project?: (p: [number, number, number]) => { x: number; y: number } | null
   view?: () => Record<string, unknown>
   controls?: { target: THREE.Vector3 }
+  scene?: THREE.Scene // for dev checks
 } = {}
 
 function idOf(hit: THREE.Intersection): string | null {
@@ -44,6 +45,7 @@ function idOf(hit: THREE.Intersection): string | null {
 export function SceneBridge() {
   const { camera, scene, gl } = useThree()
   useEffect(() => {
+    bridge.scene = scene
     const ray = new THREE.Raycaster()
     const r1 = (v: number) => Math.round(v * 10) / 10
     bridge.pick = (cx, cy) => {

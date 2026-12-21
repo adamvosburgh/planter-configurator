@@ -59,4 +59,5 @@ export interface Site {
   historic: Poly[]
   widths: [number, number, number][] // centerline points: x, y, sidewalk width
   objects: SiteObject[]
+  infill?: Poly[] // slivers between sidewalk and lots, filled at sidewalk level
 }
