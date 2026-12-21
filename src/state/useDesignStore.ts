@@ -12,13 +12,30 @@ import { CELL, SUB, type Anchor } from '../site/zone'
 export interface Planter {
   id: string
   line: string
+  side: Side // along the curb, or along the building line (DOT p.13)
   k: number
   n: number
   r: number
   m: number
 }
 
-export type Tool = 'draw' | 'erase'
+export type Side = 'curb' | 'bldg'
+
+/**
+ * A door or cellar door the user marked (12-21): a rectangle in a curb line's frame, s along the
+ * curb and t from it, ft. A door is a thin strip at the building line. Both are hard limits.
+ */
+export interface Mark {
+  id: string
+  kind: 'door' | 'cellar'
+  line: string
+  s0: number
+  s1: number
+  t0: number
+  t1: number
+}
+
+export type Tool = 'draw' | 'erase' | 'door' | 'cellar'
 /** What a left-drag would do where the pointer is (12-21: no separate pan tool). */
 export type HoverMode = 'pan' | 'draw' | 'move' | 'erase'
 export type Layer = 'buildings' | 'objects' | 'cars' | 'widths'
@@ -43,8 +60,10 @@ interface DesignState {
   hover: Hover | null
   hoverMode: HoverMode
   dragging: boolean // a draw or move drag is under way
-  past: Planter[][] // undo stack
-  future: Planter[][] // redo stack
+  marks: Mark[]
+  markDraft: Mark | null
+  past: Snap[] // undo stack
+  future: Snap[] // redo stack
   setHoverMode: (m: HoverMode) => void
   setDragging: (d: boolean) => void
   undo: () => void
@@ -62,16 +81,26 @@ interface DesignState {
   select: (id: string | null) => void
   remove: (id: string) => void
   setHover: (h: Hover | null) => void
+  setMarkDraft: (m: Mark | null) => void
+  commitMark: () => void
+  removeMark: (id: string) => void
+}
+
+/** What undo restores. */
+interface Snap {
+  planters: Planter[]
+  marks: Mark[]
 }
 
 let next = 1
 
 const HISTORY = 100 // undo steps kept
 
-/** A change to the planters that undo can take back. */
-const record = (s: { planters: Planter[]; past: Planter[][] }, planters: Planter[]) => ({
+/** A change that undo can take back. */
+const record = (s: { planters: Planter[]; marks: Mark[]; past: Snap[] }, planters: Planter[], marks = s.marks) => ({
   planters,
-  past: [...s.past, s.planters].slice(-HISTORY),
+  marks,
+  past: [...s.past, { planters: s.planters, marks: s.marks }].slice(-HISTORY),
   future: [],
 })
 
@@ -108,7 +137,7 @@ export const planterRot = (p: Planter) => {
 }
 
 export const samePlanter = (a: Planter | null, b: Planter | null) =>
-  !!a && !!b && a.line === b.line && a.k === b.k && a.n === b.n && a.r === b.r && a.m === b.m
+  !!a && !!b && a.line === b.line && a.side === b.side && a.k === b.k && a.n === b.n && a.r === b.r && a.m === b.m
 
 export const useDesignStore = create<DesignState>((set, get) => ({
   focus: DEFAULT_FOCUS,
@@ -123,6 +152,8 @@ export const useDesignStore = create<DesignState>((set, get) => ({
   hover: null,
   hoverMode: 'pan',
   dragging: false,
+  marks: [],
+  markDraft: null,
   past: [],
   future: [],
   setHoverMode: (hoverMode) => get().hoverMode !== hoverMode && set({ hoverMode }),
@@ -131,13 +162,13 @@ export const useDesignStore = create<DesignState>((set, get) => ({
     set((s) => {
       const prev = s.past[s.past.length - 1]
       if (!prev) return {}
-      return { planters: prev, past: s.past.slice(0, -1), future: [s.planters, ...s.future], selected: keep(s.selected, prev) }
+      return { ...prev, past: s.past.slice(0, -1), future: [{ planters: s.planters, marks: s.marks }, ...s.future], selected: keep(s.selected, prev.planters) }
     }),
   redo: () =>
     set((s) => {
       const nxt = s.future[0]
       if (!nxt) return {}
-      return { planters: nxt, past: [...s.past, s.planters], future: s.future.slice(1), selected: keep(s.selected, nxt) }
+      return { ...nxt, past: [...s.past, { planters: s.planters, marks: s.marks }], future: s.future.slice(1), selected: keep(s.selected, nxt.planters) }
     }),
   setFocus: (focus) => set({ focus }),
   setTool: (tool) => set({ tool, hover: null }),
@@ -176,4 +207,11 @@ export const useDesignStore = create<DesignState>((set, get) => ({
   select: (selected) => set({ selected }),
   remove: (id) => set((s) => ({ ...record(s, s.planters.filter((p) => p.id !== id)), selected: null })),
   setHover: (hover) => set({ hover }),
+  setMarkDraft: (markDraft) => set({ markDraft }),
+  commitMark: () => {
+    const d = get().markDraft
+    if (!d) return
+    set((s) => ({ ...record(s, s.planters, [...s.marks, { ...d, id: `M${next++}` }]), markDraft: null }))
+  },
+  removeMark: (id) => set((s) => record(s, s.planters, s.marks.filter((m) => m.id !== id))),
 }))

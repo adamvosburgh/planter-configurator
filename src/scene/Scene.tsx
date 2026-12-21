@@ -6,6 +6,7 @@ import { useDesignStore } from '../state/useDesignStore'
 import { bridge, SceneBridge } from './bridge'
 import { DimLines } from './Dims'
 import { FocusView } from './FocusView'
+import { Marks } from './Marks'
 import { Planters } from './Planters'
 import { SiteLayers } from './SiteLayers'
 import { ZoneGrid } from './ZoneGrid'
@@ -98,6 +99,7 @@ export function Scene() {
       <SiteLayers />
       <ZoneGrid />
       <Planters />
+      <Marks />
       <DimLines />
       <SceneBridge />
     </Canvas>

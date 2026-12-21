@@ -11,6 +11,8 @@ Scripts that turn `data/original/` into `data/production/`. Run from the repo ro
 | `05_export_modules.py` | Exports the six Option C parts from the Rhino model's saved render meshes (read only; the file can stay open in Rhino). | `data/production/models/optionC.glb` |
 | `06_parking_signs.py` | Keeps the DOT parking signs that mean no parked car on a weekday at 1 PM (no stopping/standing/parking in force, hotel loading, bus stops). | `data/production/site/broadway-e13-signs.json` |
 | `07_street_markings.py` | Lays out road markings from the street centerline (direction, lane counts) and the curbs: crosswalks, stop bars, lane lines, double yellow on two-way streets, direction arrows. | `data/production/site/broadway-e13-streets.json` |
+| `08_grates.py` | Downloads the 2022 planimetric Railroad Structure layer for the site (about 34 KB, once) and keeps the subway ventilation grates and emergency exits [assumption: codes 2470 and 2485]. | `data/original/site/broadway-e13/railroad_structure.json`, `data/production/site/broadway-e13-grates.json` |
+| `09_bus_stops.py` | Bus stop zones from the DOT bus-stop signs (SP-477; Access-A-Ride left out): each runs along the curb from the start of its block, in the bus's direction of travel (centerline trafdir), to its last sign; also the sign positions, for drawing the poles. Local data only. | `data/production/site/broadway-e13-bus.json` |
 
 ## Site
 

@@ -3,7 +3,9 @@
 // §3 siting, §4 spacing). The siting rules that decide where a planter can go at all (sidewalk
 // width, clear path, setback, object clearances, grouping) are not warnings any more: they shape
 // the grid you draw on (src/site/zone.ts, decision 12-19).
-import { boxCorners, distToPolys, inPoly, polyDist, widthAt } from '../site/geom'
+import { boxCorners, distToPolys, inPoly, MODULE, polyDist, sidewalkDepth } from '../site/geom'
+import { lineById } from '../site/lines'
+import { SUB } from '../site/zone'
 import { site } from '../site/site'
 import type { XY } from '../site/types'
 import { cells, outline, planterSize, type Planter } from '../state/useDesignStore'
@@ -18,8 +20,11 @@ const NEAR = 40 // ft, only trees this close are checked
 
 const ft = (v: number) => (Math.round(v * 10) / 10).toString()
 
-/** Sidewalk width under the planter: the narrowest reading among its cells. */
-export const planterWidth = (p: Planter) => Math.min(...cells(p).map((c) => widthAt(c.c)))
+/** Sidewalk width at the planter: the narrowest of its cell columns, curb to building line. */
+export function planterWidth(p: Planter) {
+  const L = lineById(p.line)
+  return Math.min(...Array.from({ length: p.n }, (_, i) => sidewalkDepth(L, L.s0 + p.k * SUB + (i + 0.5) * MODULE)))
+}
 
 export function planterWarnings(p: Planter): Warning[] {
   const out: Warning[] = []
@@ -32,6 +37,10 @@ export function planterWarnings(p: Planter): Warning[] {
   if (across > 5) out.push({ key: 'wide', text: `${across} ft across: over DOT's 5 ft maximum, so custom approval.` })
   if (along < 6) out.push({ key: 'short', text: `${along} ft long: under DOT's 6 ft minimum length (54 cf minimum volume).` })
   else if (along > 10) out.push({ key: 'long', text: `${along} ft long: over the 10 ft in DOT's size range (p.10); p.15 allows 15 ft as one structure.` })
+
+  // Along the building (p.13): doors and cellar doors are only known where the user marked them.
+  if (p.side === 'bldg')
+    out.push({ key: 'doors', text: 'Along the building: keep 5 ft from a main entrance and 3 ft from cellar doors. Only doors you have marked are checked.' })
 
   // Street trees (§4): the grid keeps 3 ft from the pit; the trunk needs 5 ft.
   for (const o of site.objects) {

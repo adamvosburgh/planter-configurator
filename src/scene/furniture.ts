@@ -63,7 +63,8 @@ const BUILD: Record<string, () => G> = {
   bike_rack: () => merge(circleRack()),
   bike_wave: () => merge([0, 1, 2, 3].flatMap((i) => hoop(1.8, 3, -3.3 + i * 2.2))),
   bike_corral: () => merge([0, 1, 2, 3, 4, 5, 6].flatMap((i) => circleRack().map((g) => g.rotateY(Math.PI / 2).translate(-8.4 + i * 2.8, 0, 0)))),
-  // CityBench, back on the building side [assumption]
+  // Backless benches (the seating data's model names them), and CityBench with a back on the building side [assumption]
+  bench_backless: () => merge([box(6, 0.15, 1.5, 0, 1.3), box(0.2, 1.3, 1.4, -2.5), box(0.2, 1.3, 1.4, 2.5)]),
   bench: () => merge([box(6, 0.15, 1.5, 0, 1.3), box(6, 1.2, 0.15, 0, 1.45, -0.7), box(0.2, 1.3, 1.4, -2.5), box(0.2, 1.3, 1.4, 2.5)]),
   leaning_bar: () => merge([box(6, 0.15, 0.6, 0, 3.35), cyl(0.12, 3.35, -2.5), cyl(0.12, 3.35, 2.5)]),
   // Pit with a low edge; the living tree's trunk and canopy are drawn separately

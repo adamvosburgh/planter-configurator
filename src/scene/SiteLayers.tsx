@@ -2,10 +2,11 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { curbFrame, fromFrame, isCorner, onSidewalk, widthAt } from '../site/geom'
+import { curbFrame, fromFrame, toFrame, isCorner, onSidewalk, sidewalkDepth, widthAt } from '../site/geom'
 import type { Line } from '../site/lines'
 import { LANE, parkingSpans } from '../site/parking'
-import { markings, site } from '../site/site'
+import { busStops, grates, markings, site } from '../site/site'
+import { busOn } from '../site/zone'
 import type { Poly, XY } from '../site/types'
 import { useDesignStore } from '../state/useDesignStore'
 import { furnitureGeometry } from './furniture'
@@ -32,6 +33,9 @@ const C = {
   yellow: '#e3c46a',
   parking: '#8c8c88',
   parkingFill: '#dcdcd8',
+  bus: '#b0574a', // bus stops: a muted bus-lane red, so they don't read as parking
+  busFill: '#f2dcd7',
+  grate: '#5c5c58', // subway grates and emergency exits, dark like the steel
 }
 const SHADOW = 0.2 // opacity of cast shadows on the ground and sidewalks
 
@@ -94,6 +98,9 @@ function useHover(kind: 'object' | 'building') {
   const { setHover, setHoverMode, setHoverCell } = useDesignStore.getState()
   return {
     onPointerMove: (e: ThreeEvent<PointerEvent>) => {
+      // The door tools reach through buildings to the facade (components behind handle it).
+      const tool = useDesignStore.getState().tool
+      if (tool === 'door' || tool === 'cellar') return setHover(null)
       e.stopPropagation()
       if (useDesignStore.getState().dragging || e.buttons) return setHover(null)
       setHoverMode('pan')
@@ -213,14 +220,15 @@ function Objects() {
     const byType = new Map<string, number[]>()
     site.objects.forEach((o, i) => {
       if (!site.objectTypes[o.type]) return
-      const list = byType.get(o.type)
+      const key = o.type === 'bench' && /backless/i.test(String(o.attrs.model ?? '')) ? 'bench_backless' : o.type
+      const list = byType.get(key)
       if (list) list.push(i)
-      else byType.set(o.type, [i])
+      else byType.set(key, [i])
     })
     const meshes: THREE.InstancedMesh[] = []
     const edgeParts: THREE.BufferGeometry[] = []
     for (const [type, idx] of byType) {
-      const g = furnitureGeometry(type, site.objectTypes[type])
+      const g = furnitureGeometry(type, site.objectTypes[site.objects[idx[0]].type])
       const e = new THREE.EdgesGeometry(g, 50)
       const im = new THREE.InstancedMesh(g, mat, idx.length)
       im.castShadow = true
@@ -278,9 +286,14 @@ function Objects() {
   )
 }
 
-/** Where cars can park (weekday 1 PM): one outlined rectangle per stretch, with a painted label. */
-function Parking() {
-  const lines = useCorridorLines()
+interface LaneSpan {
+  L: Line
+  a: number
+  b: number
+}
+
+/** Stretches of the curb lane: one outlined rectangle each, with a label painted on the lane. */
+function LaneSpans({ spans, label, fill, stroke }: { spans: LaneSpan[]; label: string; fill: string; stroke: string }) {
   const group = useRef<THREE.Group>(null)
   const fwd = useMemo(() => new THREE.Vector3(), [])
   // Keep each label reading upright: flip it when its top faces away from the top of the screen.
@@ -292,36 +305,92 @@ function Parking() {
       m.rotation.z = up < 0 ? r + Math.PI : r
     })
   })
-  const { outline, fill, labels } = useMemo(() => {
+  const lab = labelOf(label)
+  const { outline, geo, labels } = useMemo(() => {
     const rings: XY[][] = []
-    const labels: { x: number; y: number; rot: number; len: number }[] = []
-    for (const { L, a, b } of parkingSpans(lines)) {
+    const labels: { x: number; y: number; rot: number }[] = []
+    for (const { L, a, b } of spans) {
       const P = (s: number, t: number) => fromFrame(L, s, t)
       rings.push([P(a, -0.5), P(b, -0.5), P(b, -LANE), P(a, -LANE), P(a, -0.5)])
       const [x, y] = P((a + b) / 2, -LANE / 2 - 0.25)
-      labels.push({ x, y, rot: Math.atan2(L.u[1], L.u[0]), len: b - a })
+      labels.push({ x, y, rot: Math.atan2(L.u[1], L.u[0]) })
     }
-    return { outline: segs(rings, 0.04), fill: flat(rings.map((r) => [r])), labels }
-  }, [lines])
+    return { outline: segs(rings, 0.04), geo: flat(rings.map((r) => [r])), labels }
+  }, [spans])
   return (
     <>
-      <mesh geometry={fill} position-y={0.012} raycast={() => null}>
-        <meshBasicMaterial color={C.parkingFill} />
+      <mesh geometry={geo} position-y={0.012} raycast={() => null}>
+        <meshBasicMaterial color={fill} />
       </mesh>
       <lineSegments geometry={outline} raycast={() => null}>
-        <lineBasicMaterial color={C.parking} />
+        <lineBasicMaterial color={stroke} />
       </lineSegments>
       <group ref={group}>
         {labels.map((l, i) => (
-          <mesh key={i} geometry={LABEL.geo} material={LABEL.mat} position={[l.x, 0.04, -l.y]} rotation={[-Math.PI / 2, 0, l.rot]} userData={{ rot: l.rot }} raycast={() => null} />
+          <mesh key={i} geometry={lab.geo} material={lab.mat} position={[l.x, 0.04, -l.y]} rotation={[-Math.PI / 2, 0, l.rot]} userData={{ rot: l.rot }} raycast={() => null} />
         ))}
       </group>
     </>
   )
 }
 
-// "parking", painted flat on the lane: one canvas texture, reused.
-const LABEL = (() => {
+/** Where cars can park (weekday 1 PM). */
+function Parking() {
+  const lines = useCorridorLines()
+  const spans = useMemo(() => parkingSpans(lines), [lines])
+  return <LaneSpans spans={spans} label="parking" fill={C.parkingFill} stroke={C.parking} />
+}
+
+/** Bus stops (12-21): the curb zone the bus uses, and a pole at each bus stop sign. */
+function BusStops() {
+  const lines = useCorridorLines()
+  const spans = useMemo(() => lines.flatMap((L) => busOn(L).map(([a, b]) => ({ L, a, b }))), [lines])
+  const poles = useMemo(() => {
+    const parts: THREE.BufferGeometry[] = []
+    for (const { signs: ss } of busStops)
+      for (const p of ss) {
+        // Snap the sign to its curb (the data puts it 2 ft out in the roadway), then 1 ft onto the sidewalk.
+        let best: { L: Line; s: number; t: number } | null = null
+        for (const L of lines) {
+          const [s, t] = toFrame(L, p)
+          if (s < L.s0 || s > L.s1 || t > 3 || t < -12) continue
+          if (!best || Math.abs(t) < Math.abs(best.t)) best = { L, s, t }
+        }
+        if (!best) continue
+        const [x, y] = fromFrame(best.L, best.s, SIGN.t)
+        const rot = Math.atan2(best.L.u[1], best.L.u[0])
+        const pole = new THREE.BoxGeometry(SIGN.pole, SIGN.h, SIGN.pole).translate(0, SIGN.h / 2, 0)
+        // The plate faces along the street, toward the oncoming bus.
+        const plate = new THREE.BoxGeometry(0.05, SIGN.plateH, SIGN.plateW).translate(0, SIGN.h - SIGN.plateH / 2, 0)
+        for (const g of [pole, plate]) {
+          g.rotateY(rot).translate(x, CURB, -y)
+          parts.push(g.toNonIndexed())
+        }
+      }
+    const geo = parts.length ? mergeGeometries(parts)! : new THREE.BufferGeometry()
+    return { geo, edges: new THREE.EdgesGeometry(geo, 1) }
+  }, [lines])
+  return (
+    <>
+      <LaneSpans spans={spans} label="bus stop" fill={C.busFill} stroke={C.bus} />
+      <mesh geometry={poles.geo} castShadow raycast={() => null}>
+        <meshLambertMaterial color={C.object} />
+      </mesh>
+      <lineSegments geometry={poles.edges} raycast={() => null}>
+        <lineBasicMaterial color={C.objectEdge} />
+      </lineSegments>
+    </>
+  )
+}
+
+// A bus stop sign [assumption: typical sizes, 1 ft in from the curb].
+const SIGN = { t: 1, pole: 0.2, h: 9, plateW: 1.5, plateH: 2 }
+
+// A label painted flat on the lane: one canvas texture per text, reused.
+const labels = new Map<string, { geo: THREE.PlaneGeometry; mat: THREE.MeshBasicMaterial }>()
+function labelOf(text: string) {
+  const hit = labels.get(text)
+  if (hit) return hit
   const cv = document.createElement('canvas')
   cv.width = 256
   cv.height = 64
@@ -330,15 +399,17 @@ const LABEL = (() => {
   ctx.font = '500 40px "Roboto Mono", monospace'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText('parking', 128, 34)
+  ctx.fillText(text, 128, 34)
   const tex = new THREE.CanvasTexture(cv)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 4
-  return {
+  const out = {
     geo: new THREE.PlaneGeometry(6, 1.5), // ft
     mat: new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
   }
-})()
+  labels.set(text, out)
+  return out
+}
 
 const NARROW = 12.5
 const WIDE = 15
@@ -375,7 +446,8 @@ function WidthTint() {
         // In a corner quadrant the walk runs on along the cross street's sidewalk, past the width.
         const corner = d > W + 4 || isCorner(L, s, d, W)
         ds.push(d)
-        cls.push(d < 1 || corner ? null : W < NARROW ? 'narrow' : W < WIDE ? 'mid' : 'wide')
+        const w = sidewalkDepth(L, s) // the tint's class uses the same per-column width as the zone (12-21)
+        cls.push(d < 1 || corner ? null : w < NARROW ? 'narrow' : w < WIDE ? 'mid' : 'wide')
       }
       // Short runs take the class of the run before them (or after, at the start).
       for (let k = 0; k < n; ) {
@@ -421,6 +493,30 @@ export const WIDTH_KEY = [
   { color: TINT.wide, label: '15 ft and over' },
 ]
 
+/** Subway ventilation grates and emergency exits (planimetric 2022), flat on the sidewalk. */
+function Grates() {
+  const { fill, edges } = useMemo(() => {
+    const parts: THREE.BufferGeometry[] = []
+    for (const ring of [...grates.grates, ...grates.exits]) {
+      const g = new THREE.ShapeGeometry(new THREE.Shape(ring.map(([x, y]) => new THREE.Vector2(x, y))))
+      g.rotateX(-Math.PI / 2) // shape y (site north) -> three -z
+      parts.push(g.toNonIndexed())
+    }
+    const fill = parts.length ? mergeGeometries(parts)! : new THREE.BufferGeometry()
+    return { fill, edges: new THREE.EdgesGeometry(fill, 1) }
+  }, [])
+  return (
+    <group position-y={CURB + 0.015}>
+      <mesh geometry={fill} raycast={() => null} receiveShadow>
+        <meshLambertMaterial color={C.grate} transparent opacity={0.55} depthWrite={false} />
+      </mesh>
+      <lineSegments geometry={edges} raycast={() => null}>
+        <lineBasicMaterial color={C.objectEdge} />
+      </lineSegments>
+    </group>
+  )
+}
+
 export function SiteLayers() {
   const layers = useDesignStore((s) => s.layers)
   return (
@@ -431,7 +527,9 @@ export function SiteLayers() {
       <Sidewalks />
       {layers.widths && <WidthTint />}
       {layers.objects && <Objects />}
+      {layers.objects && <Grates />}
       {layers.cars && <Parking />}
+      <BusStops />
       {layers.buildings && <Buildings />}
     </>
   )

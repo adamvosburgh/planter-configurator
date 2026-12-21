@@ -74,6 +74,8 @@ label.row { font-weight: 700; color: var(--text-primary); cursor: pointer; }
 .dimlabel { position: absolute; left: 0; top: 0; pointer-events: none; }
 .dimlabel span { position: absolute; transform: translate(-50%, -50%); background: rgba(255, 255, 255, 0.92); font-size: 0.6rem; line-height: 1;
   padding: 0.12rem 0.25rem; white-space: nowrap; }
+.dimlabel span.cited { pointer-events: auto; cursor: pointer; }
+.dimlabel span.cited:hover { background: #000; color: #fff; }
 
 /* Warning marker over a planter */
 .marker { position: absolute; left: 0; top: 0; margin: -22px 0 0 -18px; pointer-events: auto; background: var(--warn); border: 1px solid var(--warn);

@@ -1,17 +1,19 @@
 // Where cars can park (12-19; one rectangle per stretch since 12-21). The parking lane of each curb line, except
 // where the curb is kept clear at one typical moment (weekday 1 PM, data/processing/06_parking_signs.py):
-// sign zones, bus stops, hydrants, bike corrals and corners. Approximate on purpose: it's
+// sign zones, bus stops (the same curb zones the planter rule uses, 12-21), hydrants, bike corrals
+// and corners. Approximate on purpose: it's
 // context for the planters, not a parking map.
 import { toFrame } from './geom'
 import type { Line } from './lines'
 import { signs, site } from './site'
+import { busOn } from './zone'
 import type { XY } from './types'
 
 export const CAR = { l: 15 } // ft: shorter stretches are left out [assumption: one car]
 export const LANE = 8 // ft, parking lane width [assumption]
 const CLUSTER = 120 // ft: signs of one kind closer than this mark one zone [assumption]
 const PAD = 5 // ft past the first and last sign of a zone
-const LONE = { no: 30, bus: 50 } // ft each way from a lone sign [assumption: arrows aren't used]
+const LONE = 30 // ft each way from a lone no-parking sign [assumption: arrows aren't used]
 const HYDRANT = 15 // ft each way: NYC no-parking distance from a hydrant
 const SHELTER = 25 // ft each way past a bus shelter's ends [assumption]
 const CORNER = 15 // ft back from each end of a curb line [assumption: the crosswalk starts about there]
@@ -41,6 +43,7 @@ export function parkingSpans(lines: Line[]): ParkingSpan[] {
   // Sign zones: signs of a kind along a line, clustered.
   const bySide = new Map<string, { L: Line; ss: number[] }>()
   for (const [x, y, kind] of signs.signs) {
+    if (kind === 'bus') continue // bus stops come from their curb zones, below
     const hit = nearestLine(lines, [x, y], -35, 2)
     if (!hit) continue
     const k = `${hit.L.id}|${kind}`
@@ -49,16 +52,18 @@ export function parkingSpans(lines: Line[]): ParkingSpan[] {
     bySide.set(k, g)
   }
   for (const [k, { L, ss }] of bySide) {
-    const kind = k.split('|')[1] as 'no' | 'bus'
     ss.sort((a, b) => a - b)
     let start = 0
     for (let i = 1; i <= ss.length; i++) {
       if (i < ss.length && ss[i] - ss[i - 1] < CLUSTER) continue
-      if (i - start === 1) add(L, ss[start] - LONE[kind], ss[start] + LONE[kind])
+      if (i - start === 1) add(L, ss[start] - LONE, ss[start] + LONE)
       else add(L, ss[start] - PAD, ss[i - 1] + PAD)
       start = i
     }
   }
+
+  // Bus stops: from the block's start to the last sign (data/processing/09_bus_stops.py).
+  for (const L of lines) for (const [a, b] of busOn(L)) add(L, a, b)
 
   // Street objects that keep the lane clear.
   for (const o of site.objects) {

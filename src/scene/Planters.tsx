@@ -9,6 +9,8 @@ import { cellAt, growDraft, placeAt, reachOf, SUB, zonesFor, type Anchor, type L
 import { samePlanter, useDesignStore, type Planter } from '../state/useDesignStore'
 import { pick as pickPart, place, PART_LIFT, useParts, wallsOf } from './modules'
 import { CURB } from './SiteLayers'
+import { Tree } from './Tree'
+import { treeOf } from '../site/tree'
 import { useCorridorLines } from './corridor'
 
 export const PLANTER_H = 3 // ft, DOT's preferred height; one Option C cell is 3 x 3 x 3 (plus 5.5 in. feet)
@@ -24,7 +26,11 @@ const M = {
   erase: new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: 0.25 }),
   edge: new THREE.LineBasicMaterial({ color: '#1a1a1a' }),
   edgeOn: new THREE.LineBasicMaterial({ color: '#000000' }),
+  soil: new THREE.MeshLambertMaterial({ color: '#7d7a72' }),
 }
+const RIM = PLANTER_H - PART_LIFT // top of the walls, in the planter's frame
+const SOIL_DOWN = 0.02 // ft: soil fills to the rim (no freeboard, 12-18); this only keeps it off the wall tops
+const WALL = 2 / 12 // ft, the soil surface stops this far in from the outside
 
 type State = 'normal' | 'selected' | 'draft'
 
@@ -87,7 +93,20 @@ function PlanterMesh({ p, state }: { p: Planter; state: State }) {
   return (
     <group matrixAutoUpdate={false} matrix={m} userData={{ uiId: live ? `planter:${p.id}` : undefined }} onPointerDown={pick} onPointerOver={pick}>
       {items}
+      <Soil p={p} />
+      <Tree seed={p.id} at={[(p.n * MODULE) / 2, RIM, (-p.m * MODULE) / 2]} {...treeOf(p)} />
     </group>
+  )
+}
+
+/** The soil surface, just below the rim. */
+function Soil({ p }: { p: Planter }) {
+  const w = p.n * MODULE - 2 * WALL
+  const d = p.m * MODULE - 2 * WALL
+  return (
+    <mesh position={[(p.n * MODULE) / 2, RIM - SOIL_DOWN, (-p.m * MODULE) / 2]} rotation-x={-Math.PI / 2} material={M.soil} receiveShadow raycast={() => null}>
+      <planeGeometry args={[w, d]} />
+    </mesh>
   )
 }
 
@@ -120,6 +139,7 @@ function planterHit(e: ThreeEvent<PointerEvent>, planters: Planter[]) {
 function DrawPlane() {
   const lines = useCorridorLines()
   const planters = useDesignStore((s) => s.planters)
+  const marks = useDesignStore((s) => s.marks)
   const { setDraft, commitDraft, startMove, commitMove, setHoverCell, setHoverMode, setDragging } = useDesignStore.getState()
   const drag = useRef<Drag | null>(null)
   const [x0, y0, x1, y1] = site.extent
@@ -145,10 +165,10 @@ function DrawPlane() {
         const ph = planterHit(e, planters)
         if (ph) {
           const others = planters.filter((q) => q.id !== ph.p.id)
-          drag.current = { kind: 'move', p: ph.p, zones: zonesFor(lines, others), others, gi: ph.gi, gj: ph.gj, grab: ph.grab, down: at(e) }
+          drag.current = { kind: 'move', p: ph.p, zones: zonesFor(lines, others, marks), others, gi: ph.gi, gj: ph.gj, grab: ph.grab, down: at(e) }
           startMove(ph.p.id)
         } else {
-          const zones = zonesFor(lines, planters)
+          const zones = zonesFor(lines, planters, marks)
           const hit = cellAt(zones, at(e))
           if (!hit) return // left to the map controls: pan
           const z = zones.get(hit.line)!
@@ -165,7 +185,7 @@ function DrawPlane() {
         if (e.buttons) return // panning or turning the view
         // What a drag would do from here: move a planter, draw from a cell, or pan.
         const onPlanter = !!planterHit(e, planters)
-        const h = onPlanter ? null : cellAt(zonesFor(lines, planters), at(e))
+        const h = onPlanter ? null : cellAt(zonesFor(lines, planters, marks), at(e))
         const cur = useDesignStore.getState().hoverCell
         if (h?.line !== cur?.line || h?.cell.k !== cur?.cell.k || h?.cell.r !== cur?.cell.r) setHoverCell(h)
         setHoverMode(onPlanter ? 'move' : h ? 'draw' : 'pan')

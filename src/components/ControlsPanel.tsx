@@ -31,14 +31,22 @@ export function ControlsPanel() {
           <button className={tool === 'draw' ? 'on' : ''} onClick={() => setTool('draw')}>draw · move</button>
           <button className={tool === 'erase' ? 'on' : ''} onClick={() => setTool('erase')}>erase</button>
         </div>
+        <div className="seg" style={{ marginTop: '0.4rem' }} data-ui="controls/marks">
+          <button className={tool === 'door' ? 'on' : ''} onClick={() => setTool('door')}>door</button>
+          <button className={tool === 'cellar' ? 'on' : ''} onClick={() => setTool('cellar')}>cellar door</button>
+        </div>
         <div className="seg" style={{ marginTop: '0.4rem' }} data-ui="controls/history">
           <button disabled={!past.length} onClick={undo} title="cmd/ctrl Z">undo</button>
           <button disabled={!future.length} onClick={redo} title="cmd/ctrl shift Z">redo</button>
         </div>
         <p className="note">
           {tool === 'draw'
-            ? 'Drag inside a box to draw; drag a planter to move it; drag anywhere else to pan. The boxes show where DOT siting rules leave room, and update as you draw; dots are a 1 ft grid. One piece is at most 15 ft.'
-            : 'Click a planter cell to remove it. A cell taken from the middle leaves two pieces 3 ft apart. Drag to pan.'}{' '}
+            ? 'Drag inside a box to draw; drag a planter to move it; drag anywhere else to pan. The boxes show where DOT siting rules leave room, along the curb and along the building, and update as you draw; dots are a 1 ft grid; planters snap to 6 in. One piece is at most 15 ft.'
+            : tool === 'erase'
+              ? 'Click a planter cell to remove it. A cell taken from the middle leaves two pieces 3 ft apart. Click a door or cellar door to remove it. Drag to pan.'
+              : tool === 'door'
+                ? 'Click a facade to place a 3 ft door there. Planters keep 5 ft from it.'
+                : 'Click a facade to place a cellar door there (4 ft along it, 5 ft out). Planters keep 3 ft from it.'}{' '}
           Hover a building or object for its data. Right-drag turns the view; scroll zooms.
         </p>
       </section>

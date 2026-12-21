@@ -1,9 +1,10 @@
 // The property the view is framed on. Later an address search sets it; for now it's a default.
-import { inPoly, onSidewalk, widthAt } from './geom'
+import { inPoly, onSidewalk, walkRows } from './geom'
 import { site } from './site'
 import type { XY } from './types'
 
 // 833 Broadway: mid-block, 23 ft frontage, 16 ft sidewalk with racks, LinkNYC, meter, tree pit.
+// Its frontage is inside a bus stop's 15 ft, so the starting planter goes down the block from it.
 export const DEFAULT_FOCUS = '1005640016'
 
 export interface Focus {
@@ -90,7 +91,7 @@ export function focusOn(bbl: string): Focus | null {
     u: main.u,
     n: main.n,
     length,
-    sidewalk: widthAt(add(mid, main.n, 3)),
+    sidewalk: walkRows((t) => add(mid, main.n, t), 0.5, 60).depth, // lot line to curb, walked as the zone does
     row,
   }
 }

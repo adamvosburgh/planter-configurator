@@ -25,11 +25,14 @@ export function DimLines() {
   const dims = useDims()
   const geom = useMemo(() => {
     const pts: number[] = []
-    for (const { a, b } of dims) {
+    for (const { a, b, za, zb, tick, note } of dims) {
+      if (note) continue
+      const ha = za === undefined ? DIM_H : CURB + za
+      const hb = zb === undefined ? DIM_H : CURB + zb
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-      const n = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len]
-      pts.push(a[0], DIM_H, -a[1], b[0], DIM_H, -b[1])
-      for (const p of [a, b]) pts.push(p[0] - n[0] * TICK, DIM_H, -(p[1] - n[1] * TICK), p[0] + n[0] * TICK, DIM_H, -(p[1] + n[1] * TICK))
+      const n = tick ?? [-(b[1] - a[1]) / len, (b[0] - a[0]) / len]
+      pts.push(a[0], ha, -a[1], b[0], hb, -b[1])
+      for (const [p, h] of [[a, ha], [b, hb]] as const) pts.push(p[0] - n[0] * TICK, h, -(p[1] - n[1] * TICK), p[0] + n[0] * TICK, h, -(p[1] + n[1] * TICK))
     }
     return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
   }, [dims])

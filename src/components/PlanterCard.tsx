@@ -1,4 +1,5 @@
 import { planterSize, useDesignStore } from '../state/useDesignStore'
+import { soilCf } from '../site/tree'
 import { planterWidth } from '../warnings/rules'
 import { useWarnings } from '../warnings/useWarnings'
 
@@ -14,6 +15,7 @@ export function PlanterCard() {
     <div className="panel card" data-ui="planter-card">
       <h4>planter {p.id}</h4>
       <div className="row">{along} ft along the curb × {across} ft across × 3 ft high</div>
+      <div className="row">{soilCf(p)} cf of soil</div>
       <div className="row">sidewalk ≈ {Math.round(planterWidth(p) * 10) / 10} ft wide</div>
       <section data-ui="planter-card/warnings">
         <h4 className={list.length ? 'warn' : ''}>{list.length ? `⚠ ${list.length} approval risks` : 'no location flags'}</h4>

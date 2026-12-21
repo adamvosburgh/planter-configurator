@@ -36,6 +36,36 @@ export function onSidewalk(p: XY) {
 
 let lotBoxes: Box[][] | null = null
 let infillBoxes: Box[] | null = null
+export const GAP_OK = 3 // ft: a walk across the sidewalk steps over holes this short (tree pits, grates)
+
+/**
+ * A walk across the sidewalk from at(0), in rows `step` ft deep, sampled at each row's middle:
+ * which rows are sidewalk (or the sliver between sidewalk and lot), and the depth to the last one
+ * before a gap longer than GAP_OK. Walking from the curb, depth is the sidewalk width (12-21:
+ * measured per 6 in. along the curb, replacing the nearest centerline sample).
+ */
+export function walkRows(at: (t: number) => XY, step: number, max: number) {
+  const rows: boolean[] = []
+  let last = 0
+  for (let i = 0; i * step < max; i++) {
+    const p = at((i + 0.5) * step)
+    const w = onSidewalk(p) || inInfill(p)
+    rows.push(w)
+    if (w) last = i + 1
+    else if ((i + 1 - last) * step > GAP_OK) break
+  }
+  return { rows, depth: last * step }
+}
+
+/** Sidewalk width at s along curb line f: curb face to building line. */
+export const sidewalkDepth = (f: Frame, s: number) => walkRows((t) => fromFrame(f, s, t), 0.5, 40).depth
+
+/** In the sliver between a lot and the sidewalk (drawn as sidewalk). */
+export function inInfill(p: XY) {
+  infillBoxes ??= (site.infill ?? []).map(boxOf)
+  return (site.infill ?? []).some((poly, i) => inBox(p, infillBoxes![i]) && inPoly(p, poly))
+}
+
 /** Inside any tax lot, or the sliver between a lot and the sidewalk. */
 export function inLot(p: XY) {
   lotBoxes ??= site.lotShapes.map((l) => l.polys.map(boxOf))

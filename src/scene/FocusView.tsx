@@ -28,7 +28,7 @@ export function FocusView() {
     const st = useDesignStore.getState()
     if (!st.planters.length) {
       const lines = corridorLines(f)
-      const p = plantNear(zonesFor(lines, st.planters), tgt, START_CELLS)
+      const p = plantNear(zonesFor(lines, st.planters, st.marks), tgt, START_CELLS, f.n)
       if (p) st.addPlanter(p)
     }
     const first = useDesignStore.getState().planters[0]

@@ -76,16 +76,17 @@ export function ZoneGrid() {
   const tool = useDesignStore((s) => s.tool)
   const planters = useMemo(() => (moving ? all.filter((p) => p.id !== moving) : all), [all, moving])
   const draft = useDesignStore((s) => s.draft)
+  const marks = useDesignStore((s) => s.marks)
   const reach = useDesignStore((s) => s.reach)
   const { outline, dots } = useMemo(() => {
-    const before = zonesFor(lines, planters)
-    const after = draft ? zonesFor(lines, [...planters, draft]) : before
+    const before = zonesFor(lines, planters, marks)
+    const after = draft ? zonesFor(lines, [...planters, draft], marks) : before
     const zs = lines.map((l) => {
       const z = after.get(l.id)!
       return draft && reach && draft.line === l.id ? dragView(before.get(l.id)!, z, reach) : z
     })
     return { outline: segGeometry(zs), dots: dotGeometry(zs) }
-  }, [lines, planters, draft, reach])
+  }, [lines, planters, marks, draft, reach])
   return (
     <group>
       <points geometry={dots} raycast={() => null}>
